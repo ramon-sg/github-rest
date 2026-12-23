@@ -19,6 +19,23 @@ if (process.env.FAKE_GH_OFFLINE) {
   process.stderr.write("error connecting to api.github.com\n");
   process.exit(1);
 }
+// FAKE_GH_TOGETHER: paths that must be in flight at the same time. Each waits until all of them
+// were called, and fails if that does not happen: it proves they do not run one after another.
+const together = JSON.parse(process.env.FAKE_GH_TOGETHER ?? "[]");
+if (together.includes(path)) {
+  const deadline = Date.now() + 5000;
+  const called = () => {
+    const log = readFileSync(process.env.FAKE_GH_LOG, "utf8");
+    return together.every((wanted) => log.includes(JSON.stringify(wanted)));
+  };
+  while (!called()) {
+    if (Date.now() > deadline) {
+      process.stderr.write(`gh: ${path} ran alone (HTTP 500)\n`);
+      process.exit(1);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
 const include = args.includes("-i");
 const head = (status, headers = {}) =>
   include

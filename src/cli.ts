@@ -24,7 +24,7 @@ import { readWork } from "./work.js";
 
 /** Usage text for every command. */
 const USAGE = `Usage:
-  github-rest issue-work <n> [<n>...] [-R owner/repo] --json
+  github-rest issue-work <n> [<n>...] [-R owner/repo] [--no-fetch] --json
   github-rest issue-work start <n> --branch <branch> [--base <branch>] [-R owner/repo]
   github-rest issue view <n>
   github-rest issue assign <n> <login|@me...>
@@ -85,7 +85,9 @@ async function issueWorkCommand(flags: Flags, args: string[]): Promise<void> {
   if (!flags.json)
     throw new UsageError("only JSON output is available for now: add --json.");
   const numbers = args.map(issueNumber);
-  const { output, warnings } = await readWork(repoOf(flags), numbers);
+  const { output, warnings } = await readWork(repoOf(flags), numbers, {
+    fetch: !flags["no-fetch"],
+  });
   emit(output, warnings);
 }
 

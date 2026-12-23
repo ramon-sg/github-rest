@@ -66,8 +66,8 @@ export interface WorkOutput {
 /** What all issues in one read share. */
 interface Context {
   repo: string;
-  branches: string[];
-  local: Record<string, Local>;
+  branches: Promise<string[]>;
+  local: Promise<Record<string, Local>>;
   warnings: string[];
 }
 
@@ -82,9 +82,24 @@ const uniqueByNumber = (prs: Pr[]) =>
   );
 
 /**
+ * Reads the timeline of an issue.
+ * @param repo - `owner/repo`.
+ * @param n - The issue.
+ * @returns The events and whether the list was cut short.
+ * @throws GitHubError if GitHub fails.
+ */
+const readTimeline = (repo: string, n: number) =>
+  ghGetAll(
+    `repos/${repo}/issues/${n}/timeline`,
+    MAX_TIMELINE_PAGES,
+    `the timeline of issue #${n}`,
+  );
+
+/**
  * PRs of this repo that name the issue in its timeline.
  * @param repo - `owner/repo`.
  * @param n - The issue.
+ * @param reading - Its timeline, already being read.
  * @param warnings - Where the warning is added if the timeline was cut short.
  * @returns The PRs.
  * @throws GitHubError if GitHub fails.
@@ -92,13 +107,10 @@ const uniqueByNumber = (prs: Pr[]) =>
 async function timelinePrs(
   repo: string,
   n: number,
+  reading: ReturnType<typeof readTimeline>,
   warnings: string[],
 ): Promise<Pr[]> {
-  const timeline = await ghGetAll(
-    `repos/${repo}/issues/${n}/timeline`,
-    MAX_TIMELINE_PAGES,
-    `the timeline of issue #${n}`,
-  );
+  const timeline = await reading;
   if (timeline.truncated)
     warnings.push(`issue #${n}: could not fetch all the mentions.`);
   const suffix = `/repos/${repo}`.toLowerCase();
@@ -212,28 +224,59 @@ function assemble(
  * @throws GitHubError if GitHub fails.
  */
 async function issueEntry(ctx: Context, n: number): Promise<IssueEntry> {
-  const issue = await fetchIssue(ctx.repo, n);
+  const timeline = readTimeline(ctx.repo, n);
+  // WHY: if the issue does not exist its timeline fails too, and nobody awaits it.
+  timeline.catch(() => undefined);
+  const [branches, issue] = await Promise.all([
+    ctx.branches,
+    fetchIssue(ctx.repo, n),
+  ]);
   if (issue === null) return { number: n, error: "NOT_FOUND" };
   const re = issueBranchRe(n);
-  const refs = ctx.branches.filter((name) => re.test(name));
+  const refs = branches.filter((name) => re.test(name));
   const [byRef, byTimeline] = await Promise.all([
     branchPrs(ctx.repo, refs, ctx.warnings),
-    timelinePrs(ctx.repo, n, ctx.warnings),
+    timelinePrs(ctx.repo, n, timeline, ctx.warnings),
   ]);
   return assemble(
     issue,
     refs,
     { byRef, byTimeline },
-    ctx.local[String(n)] ?? emptyLocal(),
+    (await ctx.local)[String(n)] ?? emptyLocal(),
   );
 }
 
 /**
- * Reads the work of the issues with gh issue-work's contract. After reading the repo, every
- * call uses its current `full_name`, so a renamed repo still works.
+ * Names of the repo's branches.
+ * @param repo - `owner/repo`.
+ * @param warnings - Where the warning is added if there are too many.
+ * @returns The names.
+ * @throws GitHubError if GitHub fails.
+ */
+async function branchNames(
+  repo: string,
+  warnings: string[],
+): Promise<string[]> {
+  const { items, truncated } = await ghGetAll(
+    `repos/${repo}/branches`,
+    MAX_BRANCH_PAGES,
+    `the branches of ${repo}`,
+  );
+  if (truncated)
+    warnings.push(
+      `${repo} has more than ${MAX_BRANCH_PAGES * 100} branches: only looking at the first ones.`,
+    );
+  return (items as { name: string }[]).map((b) => b.name);
+}
+
+/**
+ * Reads the work of the issues with gh issue-work's contract. The local state (with its
+ * `git fetch`) and GitHub are read at the same time. After reading the repo, every call uses
+ * its current `full_name`, so a renamed repo still works.
  * @param asked - `owner/repo`, as given.
  * @param numbers - The issues; duplicates are removed and the order is kept.
- * @param opts - `cwd`: the directory, for local state (only if it is a checkout of the repo).
+ * @param opts - `cwd`: the directory, for local state (only if it is a checkout of the repo);
+ *   `fetch`: false skips `git fetch`, for a caller that runs its own.
  * @returns The output and the warnings.
  * @throws GitHubError if gh is missing, the repo does not exist or GitHub fails midway.
  * @example await readWork("acme/widgets", [42])
@@ -241,52 +284,60 @@ async function issueEntry(ctx: Context, n: number): Promise<IssueEntry> {
 export async function readWork(
   asked: string,
   numbers: number[],
-  opts: { cwd?: string } = {},
+  opts: { cwd?: string; fetch?: boolean } = {},
 ): Promise<{ output: WorkOutput; warnings: string[] }> {
   const cwd = opts.cwd ?? process.cwd();
   const wanted = [...new Set(numbers)];
+  const localWarnings: string[] = [];
   const warnings: string[] = [];
   const local = isCheckoutOf(asked, cwd)
-    ? localWork(wanted, cwd, warnings)
-    : {};
+    ? localWork(wanted, cwd, localWarnings, opts.fetch)
+    : Promise.resolve({});
+  try {
+    const output = await readOutput(asked, wanted, local, warnings);
+    await local;
+    return { output, warnings: [...localWarnings, ...warnings] };
+  } finally {
+    // WHY: if GitHub failed, the fetch may still be running: never leave it halfway.
+    await local;
+  }
+}
+
+/**
+ * The output of `readWork`, with the local state already being read.
+ * @param asked - `owner/repo`, as given.
+ * @param wanted - The issues, without duplicates.
+ * @param local - Local state of each issue.
+ * @param warnings - Where the warnings are added.
+ * @returns The output.
+ * @throws GitHubError if gh is missing, the repo does not exist or GitHub fails midway.
+ */
+async function readOutput(
+  asked: string,
+  wanted: number[],
+  local: Promise<Record<string, Local>>,
+  warnings: string[],
+): Promise<WorkOutput> {
   const repoRes = await ghApi("GET", `repos/${asked}`);
   if (repoRes.missingGh) throw new GitHubError(GH_MISSING, 0);
   if (repoRes.status === 404)
     throw new GitHubError(`repo ${asked} not found.`, 404);
   if (!repoRes.ok) {
     warnings.push(OFFLINE_WARNING);
+    const here = await local;
     const issues = wanted.map((n) => ({
       number: n,
-      local: local[String(n)] ?? emptyLocal(),
+      local: here[String(n)] ?? emptyLocal(),
     }));
-    return {
-      output: { repo: asked, defaultBranch: null, offline: true, issues },
-      warnings,
-    };
+    return { repo: asked, defaultBranch: null, offline: true, issues };
   }
   const info = repoRes.data as RestRepo;
   const repo = info.full_name;
-  const branches = await ghGetAll(
-    `repos/${repo}/branches`,
-    MAX_BRANCH_PAGES,
-    `the branches of ${repo}`,
-  );
-  if (branches.truncated)
-    warnings.push(
-      `${repo} has more than ${MAX_BRANCH_PAGES * 100} branches: only looking at the first ones.`,
-    );
-  const ctx: Context = {
-    repo,
-    branches: (branches.items as { name: string }[]).map((b) => b.name),
-    local,
-    warnings,
-  };
+  const branches = branchNames(repo, warnings);
+  const ctx: Context = { repo, branches, local, warnings };
   const issues: IssueEntry[] = [];
   for (const n of wanted) issues.push(await issueEntry(ctx, n));
-  const output: WorkOutput = {
-    repo,
-    defaultBranch: info.default_branch,
-    issues,
-  };
-  return { output, warnings };
+  // NOTE: with no issues nobody has awaited the branches yet.
+  await branches;
+  return { repo, defaultBranch: info.default_branch, issues };
 }

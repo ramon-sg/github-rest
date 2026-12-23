@@ -2,7 +2,7 @@
  * @file What is on this machine for each issue: local branches and worktrees with `<n>-`,
  * after a `git fetch --prune` so branches already deleted on GitHub are not shown.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { issueBranchRe } from "./match.js";
 
 /** Local branches and worktrees of an issue. */
@@ -19,14 +19,27 @@ export interface Local {
 export const emptyLocal = (): Local => ({ branches: [], worktrees: [] });
 
 /**
- * Runs git and returns whether it succeeded and its stdout.
+ * Runs git without blocking, so GitHub can be read meanwhile.
  * @param cwd - Directory.
  * @param args - Arguments.
- * @returns Result.
+ * @returns Whether it succeeded and its stdout; never rejects.
  */
-function git(cwd: string, args: string[]): { ok: boolean; out: string } {
-  const run = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return { ok: run.status === 0, out: run.stdout ?? "" };
+function git(
+  cwd: string,
+  args: string[],
+): Promise<{ ok: boolean; out: string }> {
+  return new Promise((resolve) => {
+    const child = spawn("git", args, {
+      cwd,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    let out = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      out += chunk;
+    });
+    child.on("error", () => resolve({ ok: false, out }));
+    child.on("close", (code) => resolve({ ok: code === 0, out }));
+  });
 }
 
 /**
@@ -50,30 +63,28 @@ function parseWorktrees(porcelain: string): { path: string; branch: string }[] {
  * @param numbers - The issues.
  * @param cwd - The checkout.
  * @param warnings - Where the warning is added if the fetch fails.
+ * @param fetch - Whether to run the fetch; without it, whoever calls has already done it.
  * @returns `{"<n>": Local}`.
- * @example localWork([42], "/path/to/clone", [])
+ * @example await localWork([42], "/path/to/clone", [])
  */
-export function localWork(
+export async function localWork(
   numbers: number[],
   cwd: string,
   warnings: string[],
-): Record<string, Local> {
-  if (!git(cwd, ["fetch", "-q", "--prune", "origin"]).ok) {
+  fetch = true,
+): Promise<Record<string, Local>> {
+  if (fetch && !(await git(cwd, ["fetch", "-q", "--prune", "origin"])).ok) {
     warnings.push(
       "could not git fetch origin; local branches may be stale.",
     );
   }
-  git(cwd, ["worktree", "prune"]);
-  const heads = git(cwd, [
-    "for-each-ref",
-    "--format=%(refname:short)",
-    "refs/heads",
-  ])
-    .out.split("\n")
-    .filter(Boolean);
-  const worktrees = parseWorktrees(
-    git(cwd, ["worktree", "list", "--porcelain"]).out,
-  );
+  await git(cwd, ["worktree", "prune"]);
+  const [refs, list] = await Promise.all([
+    git(cwd, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]),
+    git(cwd, ["worktree", "list", "--porcelain"]),
+  ]);
+  const heads = refs.out.split("\n").filter(Boolean);
+  const worktrees = parseWorktrees(list.out);
   return Object.fromEntries(
     numbers.map((n) => {
       const re = issueBranchRe(n);

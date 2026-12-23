@@ -26,7 +26,7 @@ Node if Node is installed. As a library, `npm i @ramon-sg/github-rest` (or `bun 
 ## CLI
 
 ```bash
-github-rest issue-work <n> [<n>…] [-R owner/repo] --json
+github-rest issue-work <n> [<n>…] [-R owner/repo] [--no-fetch] --json
 github-rest issue-work start <n> --branch <branch> [--base <branch>] [-R owner/repo]
 github-rest issue view <n> | issue assign <n> <login…|@me>
 github-rest issue create --title <title> (--body <text> | --body-file <file>) [--label <l>…] [--assignee <login|@me>…]
@@ -193,6 +193,8 @@ prIssues("feat/19-split-hours", "Closes #19\nCloses #6"); // [6, 19]
   | {number, error: "NOT_FOUND"}]}
 ```
 
+- `--no-fetch` skips `git fetch --prune`, for a script that already runs its own. GitHub is
+  read either way.
 - A branch belongs to the issue if it has `<n>-` at the start or after a `/`.
 - A PR is work of the issue if it comes from one of those branches or its body says
   `Closes`, `Fixes`, `Resolves`, `Part of` or `Parte de #n` (`Parte de` is the Spanish form

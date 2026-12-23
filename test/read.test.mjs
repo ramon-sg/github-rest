@@ -1,5 +1,7 @@
 // Tests of `github-rest issue-work <n> --json`: gh issue-work's contract over REST.
 import { test } from "node:test";
+import { chmodSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import {
   crossRef,
@@ -131,6 +133,56 @@ test("what is on this machine, with fetch --prune", () => {
       "refs/remotes/origin/feat/42-gone",
     ),
   );
+});
+
+test("reads GitHub while git fetch runs", () => {
+  const s = sandbox();
+  base(s);
+  const real = execFileSync("sh", ["-c", "command -v git"], {
+    encoding: "utf8",
+  }).trim();
+  // This git only fetches once GitHub was called; if nobody calls it in 5 s, the fetch fails.
+  writeFileSync(
+    `${s.tmp}/bin/git`,
+    `#!/bin/sh
+if [ "$1" = fetch ]; then
+  i=0
+  while [ ! -s "$FAKE_GH_LOG" ]; do
+    i=$((i + 1)); [ "$i" -lt 100 ] || exit 1; sleep 0.05
+  done
+fi
+exec "${real}" "$@"
+`,
+  );
+  chmodSync(`${s.tmp}/bin/git`, 0o755);
+  const r = s.run(s.repo, ["issue-work", "42", "--json"]);
+  assert.equal(r.status, 0, r.err);
+  assert.doesNotMatch(r.err, /could not git fetch/);
+});
+
+test("--no-fetch: reads the local state without git fetch", () => {
+  const s = sandbox();
+  base(s);
+  s.git(s.repo, "branch", "feat/42-mine");
+  s.git(s.origin, "branch", "feat/42-new", "main");
+  const r = s.run(s.repo, ["issue-work", "42", "--no-fetch", "--json"]);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.json().issues[0].local.branches, ["feat/42-mine"]);
+  const seen = s.git(s.repo, "branch", "-r", "--list", "origin/feat/42-new");
+  assert.equal(seen, "");
+});
+
+test("reads the issue, its timeline and the branches at the same time", () => {
+  const s = sandbox();
+  base(s);
+  const r = s.run(s.repo, ["issue-work", "42", "--json"], {
+    FAKE_GH_TOGETHER: JSON.stringify([
+      "repos/acme/widgets/issues/42",
+      "repos/acme/widgets/issues/42/timeline?per_page=100&page=1",
+      "repos/acme/widgets/branches?per_page=100&page=1",
+    ]),
+  });
+  assert.equal(r.status, 0, r.err);
 });
 
 test("offline: only the local state", () => {

@@ -14,6 +14,7 @@ export class UsageError extends Error {}
 const OPTIONS = {
   repo: { type: "string", short: "R" },
   json: { type: "boolean" },
+  "no-fetch": { type: "boolean" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean" },
   branch: { type: "string" },
@@ -44,6 +45,7 @@ const OPTIONS = {
 export interface Flags {
   repo?: string;
   json?: boolean;
+  "no-fetch"?: boolean;
   help?: boolean;
   version?: boolean;
   branch?: string;

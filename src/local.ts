@@ -74,9 +74,7 @@ export async function localWork(
   fetch = true,
 ): Promise<Record<string, Local>> {
   if (fetch && !(await git(cwd, ["fetch", "-q", "--prune", "origin"])).ok) {
-    warnings.push(
-      "could not git fetch origin; local branches may be stale.",
-    );
+    warnings.push("could not git fetch origin; local branches may be stale.");
   }
   await git(cwd, ["worktree", "prune"]);
   const [refs, list] = await Promise.all([

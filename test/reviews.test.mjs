@@ -44,7 +44,11 @@ test("pr checks: check runs and statuses of the head commit, with gh's buckets",
   s.route(`GET ${REPO}/commits/oid9/status?per_page=100&page=1`, {
     state: "failure",
     statuses: [
-      { context: "ci/circleci", state: "error", target_url: "https://circle/1" },
+      {
+        context: "ci/circleci",
+        state: "error",
+        target_url: "https://circle/1",
+      },
       { context: "cubic", state: "pending", target_url: null },
     ],
   });
@@ -84,7 +88,14 @@ test("pr checks: a PR that does not exist exits with 1 without reading checks", 
 test("pr reviews: who reviewed, the state and the commit", () => {
   const s = sandbox();
   s.route(`GET ${REPO}/pulls/9/reviews?per_page=100&page=1`, [
-    { id: 1, user: { login: "ana" }, state: "CHANGES_REQUESTED", body: "no", submitted_at: "2026-01-01T00:00:00Z", commit_id: "abc" },
+    {
+      id: 1,
+      user: { login: "ana" },
+      state: "CHANGES_REQUESTED",
+      body: "no",
+      submitted_at: "2026-01-01T00:00:00Z",
+      commit_id: "abc",
+    },
     { id: 2, user: null, state: "PENDING", body: null, commit_id: null },
   ]);
 
@@ -92,8 +103,22 @@ test("pr reviews: who reviewed, the state and the commit", () => {
 
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(r.json(), [
-    { id: 1, user: "ana", state: "CHANGES_REQUESTED", body: "no", submittedAt: "2026-01-01T00:00:00Z", commit: "abc" },
-    { id: 2, user: null, state: "PENDING", body: "", submittedAt: null, commit: null },
+    {
+      id: 1,
+      user: "ana",
+      state: "CHANGES_REQUESTED",
+      body: "no",
+      submittedAt: "2026-01-01T00:00:00Z",
+      commit: "abc",
+    },
+    {
+      id: 2,
+      user: null,
+      state: "PENDING",
+      body: "",
+      submittedAt: null,
+      commit: null,
+    },
   ]);
 });
 
@@ -113,7 +138,12 @@ test("pr comments: grouped by thread, outdated lines and orphan replies", () => 
   assert.equal(r.status, 0, r.err);
   const threads = r.json();
   assert.deepEqual(
-    threads.map(({ id, line, outdated, replies }) => [id, line, outdated, replies.map((reply) => reply.id)]),
+    threads.map(({ id, line, outdated, replies }) => [
+      id,
+      line,
+      outdated,
+      replies.map((reply) => reply.id),
+    ]),
     [
       [1, 10, false, [3, 6]],
       [2, 7, true, []],
@@ -122,7 +152,11 @@ test("pr comments: grouped by thread, outdated lines and orphan replies", () => 
     ],
   );
   assert.deepEqual(threads[0].replies[0], {
-    id: 3, user: "ramon", body: "c3", url: "u3", createdAt: "2026-01-03T00:00:00Z",
+    id: 3,
+    user: "ramon",
+    body: "c3",
+    url: "u3",
+    createdAt: "2026-01-03T00:00:00Z",
   });
   assert.equal(threads[0].path, "src/a.ts");
 });
@@ -133,13 +167,24 @@ test("pr reply: the id of a reply answers in its thread's first comment", () => 
   s.route(`GET ${REPO}/pulls/comments/1`, comment(1));
   s.route(`POST ${REPO}/pulls/9/comments/1/replies`, comment(7), 201);
 
-  const viaReply = s.run(s.repo, ["pr", "reply", "9", "3", "--body", "- arreglado"]);
+  const viaReply = s.run(s.repo, [
+    "pr",
+    "reply",
+    "9",
+    "3",
+    "--body",
+    "- arreglado",
+  ]);
   const sent = s.calls().at(-1);
   const viaRoot = s.run(s.repo, ["pr", "reply", "9", "1", "--body", "ok"]);
 
   assert.equal(viaReply.status, 0, viaReply.err);
   assert.deepEqual(viaReply.json(), { id: 7, url: "u7" });
-  assert.deepEqual(sent, { method: "POST", path: `${REPO}/pulls/9/comments/1/replies`, body: { body: "- arreglado" } });
+  assert.deepEqual(sent, {
+    method: "POST",
+    path: `${REPO}/pulls/9/comments/1/replies`,
+    body: { body: "- arreglado" },
+  });
   assert.equal(viaRoot.status, 0, viaRoot.err);
   assert.equal(s.calls().at(-1).path, `${REPO}/pulls/9/comments/1/replies`);
 });
@@ -151,7 +196,10 @@ test("pr reply: a comment that does not exist exits with 1 without posting", () 
 
   assert.equal(r.status, 1);
   assert.match(r.err, /could not read comment 3/);
-  assert.deepEqual(s.calls().map((call) => call.method), ["GET"]);
+  assert.deepEqual(
+    s.calls().map((call) => call.method),
+    ["GET"],
+  );
 });
 
 test("pr usage errors exit with 2 before calling GitHub, and there is no merge nor ready", () => {

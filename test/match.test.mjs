@@ -60,7 +60,12 @@ test("prIssues: branch and closing phrases, without repeats and in order", async
 
 test("prIssues: Part of, Parte de and closing words, with or without a colon", async () => {
   const { prIssues } = await import("../dist/index.js");
-  for (const body of ["Part of #12", "Parte de: #12", "Fixes #12", "resolved:  #12"])
+  for (const body of [
+    "Part of #12",
+    "Parte de: #12",
+    "Fixes #12",
+    "resolved:  #12",
+  ])
     assert.deepEqual(prIssues("main", body), [12], body);
   assert.deepEqual(prIssues("main", "Ver #12. prefixes: #13"), []);
 });
@@ -79,7 +84,8 @@ test("prIssues: empty or null body leaves only the branch", async () => {
 });
 
 test("prIssues agrees with issueBranchRe and refsIssue", async () => {
-  const { issueBranchRe, prIssues, refsIssue } = await import("../dist/index.js");
+  const { issueBranchRe, prIssues, refsIssue } =
+    await import("../dist/index.js");
   const cases = [
     ["feat/19-x", "Closes #19\nCloses #6"],
     ["ramon/feat/42-x", "Part of: #420. Ver #42."],

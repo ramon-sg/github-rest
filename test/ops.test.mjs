@@ -248,7 +248,16 @@ test("pr create: a title and body that start with a dash arrive unchanged", () =
   assert.equal(sent.title, "-x");
   assert.equal(sent.body, "- [ ] item");
   const dashes = s.run(s.repo, [
-    "pr", "create", "--head", "h", "--base", "main", "--title", "T", "--body", "--",
+    "pr",
+    "create",
+    "--head",
+    "h",
+    "--base",
+    "main",
+    "--title",
+    "T",
+    "--body",
+    "--",
   ]);
   assert.equal(dashes.status, 0, dashes.err);
   assert.equal(s.calls().at(-1).body.body, "--");

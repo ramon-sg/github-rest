@@ -20,12 +20,7 @@ import {
   prView,
   updatePr,
 } from "./pulls.js";
-import {
-  prChecks,
-  prComments,
-  prReviews,
-  replyToComment,
-} from "./reviews.js";
+import { prChecks, prComments, prReviews, replyToComment } from "./reviews.js";
 
 /** Warning when a list hit its page ceiling. */
 const TRUNCATED = "the list was cut short: GitHub has more than was read.";
@@ -81,7 +76,9 @@ async function prViewCommand(flags: Flags, n: number): Promise<void> {
 async function prEdit(flags: Flags, n: number): Promise<void> {
   const body = bodyOf(flags);
   if (flags.title === undefined && body === undefined && !flags.reopen)
-    throw new UsageError("pr edit needs --title, --body, --body-file or --reopen.");
+    throw new UsageError(
+      "pr edit needs --title, --body, --body-file or --reopen.",
+    );
   await updatePr(repoOf(flags), n, {
     ...(flags.title === undefined ? {} : { title: flags.title }),
     ...(body === undefined ? {} : { body }),
@@ -116,11 +113,7 @@ async function prReply(
  * @returns True if it handled the subcommand.
  * @throws GitHubError.
  */
-async function prLists(
-  flags: Flags,
-  sub: string,
-  n: number,
-): Promise<boolean> {
+async function prLists(flags: Flags, sub: string, n: number): Promise<boolean> {
   if (sub === "checks") {
     const { truncated, ...checks } = await prChecks(repoOf(flags), n);
     emit(checks, truncated ? [TRUNCATED] : []);

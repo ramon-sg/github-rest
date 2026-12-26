@@ -34,7 +34,10 @@ test("creates the branch over REST and fetches it, with no local branch", () => 
   const create = s.calls().find((c) => c.method === "POST");
   assert.deepEqual(
     [create.path, create.body],
-    ["repos/acme/widgets/git/refs", { ref: "refs/heads/feat/42-new", sha: oid }],
+    [
+      "repos/acme/widgets/git/refs",
+      { ref: "refs/heads/feat/42-new", sha: oid },
+    ],
   );
   assert.equal(s.git(s.origin, "rev-parse", "feat/42-new"), oid);
   assert.equal(
@@ -101,10 +104,19 @@ test("branch names are encoded per segment in the ref path", () => {
   s.route("GET repos/acme/widgets/git/ref/heads/feat/42-a%23b", {
     object: { sha: "x" },
   });
-  const r = s.run(s.repo, ["issue-work", "start", "42", "--branch", "feat/42-a#b"]);
+  const r = s.run(s.repo, [
+    "issue-work",
+    "start",
+    "42",
+    "--branch",
+    "feat/42-a#b",
+  ]);
   assert.equal(r.status, 1);
   assert.match(r.err, /branch feat\/42-a#b already exists/);
-  assert.equal(s.calls().at(-1).path, "repos/acme/widgets/git/ref/heads/feat/42-a%23b");
+  assert.equal(
+    s.calls().at(-1).path,
+    "repos/acme/widgets/git/ref/heads/feat/42-a%23b",
+  );
 });
 
 test("an issue that does not exist: exits with 1", () => {

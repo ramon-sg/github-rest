@@ -31,7 +31,10 @@ test("origin: Claude cloud's local git proxy", () => {
     originOf("https://user:pass@proxy.local/git/acme/widgets.git"),
     "acme/widgets",
   );
-  assert.equal(originOf("http://127.0.0.1:8080/git/acme/widgets"), "acme/widgets");
+  assert.equal(
+    originOf("http://127.0.0.1:8080/git/acme/widgets"),
+    "acme/widgets",
+  );
   assert.equal(originOf("http://127.0.0.1:8080/acme/widgets/extra"), null);
 });
 
@@ -75,5 +78,8 @@ test("the library exports resolveRepo: -R first, then GH_REPO, then origin", asy
   assert.equal(resolveRepo("a/b", s.repo, { GH_REPO: "c/d" }), "a/b");
   assert.equal(resolveRepo(undefined, s.repo, { GH_REPO: "c/d" }), "c/d");
   assert.equal(resolveRepo(undefined, s.repo, {}), "acme/widgets");
-  assert.throws(() => resolveRepo(undefined, s.repo, { GH_REPO: "nope" }), InvalidRepoEnvError);
+  assert.throws(
+    () => resolveRepo(undefined, s.repo, { GH_REPO: "nope" }),
+    InvalidRepoEnvError,
+  );
 });

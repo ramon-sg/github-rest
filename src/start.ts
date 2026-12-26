@@ -79,17 +79,17 @@ export async function startBranch(
   if (!repoRes.ok) throw failure(repoRes, `could not read ${repo} on GitHub`);
   const info = repoRes.data as RestRepo;
   if ((await branchOid(repo, branch)) !== null)
-    throw new GitHubError(
-      `branch ${branch} already exists in ${repo}.`,
-      422,
-    );
+    throw new GitHubError(`branch ${branch} already exists in ${repo}.`, 422);
   const issue = await fetchIssue(repo, n);
   if (issue === null)
     throw new GitHubError(`issue #${n} does not exist in ${repo}.`, 404);
   const base = opts.base ?? info.default_branch;
   const oid = await branchOid(repo, base);
   if (oid === null)
-    throw new GitHubError(`base branch ${base} does not exist in ${repo}.`, 404);
+    throw new GitHubError(
+      `base branch ${base} does not exist in ${repo}.`,
+      404,
+    );
   await createBranch(info, branch, oid);
   const cwd = opts.cwd ?? process.cwd();
   if (isCheckoutOf(repo, cwd)) {

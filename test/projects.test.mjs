@@ -52,7 +52,10 @@ test("project fields: an org owner uses orgs/", () => {
   s.route("GET orgs/acme/projectsV2/3/fields?per_page=100", FIELDS);
   const r = s.run(s.repo, ["project", "fields", "acme", "3"]);
   assert.equal(r.status, 0, r.err);
-  assert.equal(s.calls().at(-1).path, "orgs/acme/projectsV2/3/fields?per_page=100");
+  assert.equal(
+    s.calls().at(-1).path,
+    "orgs/acme/projectsV2/3/fields?per_page=100",
+  );
 });
 
 test("project fields: missing owner or number exits 2", () => {
@@ -143,9 +146,10 @@ test("project items: without --field it asks for every field", () => {
   const s = sandbox();
   user(s);
   s.route(`GET ${P}/fields?per_page=100`, FIELDS);
-  s.route(`GET ${P}/items?fields[]=10&fields[]=11&fields[]=12&fields[]=13&per_page=100`, [
-    item(500, 4, { Notes: "hola" }),
-  ]);
+  s.route(
+    `GET ${P}/items?fields[]=10&fields[]=11&fields[]=12&fields[]=13&per_page=100`,
+    [item(500, 4, { Notes: "hola" })],
+  );
   const r = s.run(s.repo, ["project", "items", "acme", "3"]);
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(r.json()[0].values, { Notes: "hola" });
@@ -163,7 +167,14 @@ test("project items: follows the after cursor of Link on the users/ path", () =>
     Link: '<https://api.github.com/user/9/projectsV2/3/items?before=x>; rel="prev"',
   });
   const r = s.run(s.repo, [
-    "project", "items", "acme", "3", "--field", "Estimate", "--field", "Status",
+    "project",
+    "items",
+    "acme",
+    "3",
+    "--field",
+    "Estimate",
+    "--field",
+    "Status",
   ]);
   assert.equal(r.status, 0, r.err);
   assert.equal(r.json().length, 101);
@@ -192,25 +203,54 @@ test("project items: repository and list values read as text", () => {
     {
       id: 1,
       content_type: "Issue",
-      content: { number: 2, state: "open", repository_url: "https://api.github.com/repos/acme/widgets" },
+      content: {
+        number: 2,
+        state: "open",
+        repository_url: "https://api.github.com/repos/acme/widgets",
+      },
       fields: [
-        { id: 20, name: "Repository", data_type: "repository", value: { name: "widgets", full_name: "acme/widgets" } },
-        { id: 21, name: "Labels", data_type: "labels", value: [{ name: "bug" }, { name: "area:ui" }] },
+        {
+          id: 20,
+          name: "Repository",
+          data_type: "repository",
+          value: { name: "widgets", full_name: "acme/widgets" },
+        },
+        {
+          id: 21,
+          name: "Labels",
+          data_type: "labels",
+          value: [{ name: "bug" }, { name: "area:ui" }],
+        },
       ],
     },
   ]);
   const r = s.run(s.repo, ["project", "items", "acme", "3"]);
   assert.equal(r.status, 0, r.err);
-  assert.deepEqual(r.json()[0].values, { Repository: "acme/widgets", Labels: "bug, area:ui" });
+  assert.deepEqual(r.json()[0].values, {
+    Repository: "acme/widgets",
+    Labels: "bug, area:ui",
+  });
 });
 
-const EXISTS = { message: "Content already exists in this project", status: "422" };
+const EXISTS = {
+  message: "Content already exists in this project",
+  status: "422",
+};
 
 test("project add: posts the issue of -R and prints the item id", () => {
   const s = sandbox();
   user(s);
   s.route(`POST ${P}/items`, { id: 900, content_type: "Issue" }, 201);
-  const r = s.run(s.repo, ["project", "add", "acme", "3", "--issue", "7", "-R", "other/thing"]);
+  const r = s.run(s.repo, [
+    "project",
+    "add",
+    "acme",
+    "3",
+    "--issue",
+    "7",
+    "-R",
+    "other/thing",
+  ]);
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(r.json(), { id: 900, added: true });
   assert.deepEqual(s.calls().at(-1), {
@@ -224,7 +264,10 @@ test("project add: an issue already in the project gives its item", () => {
   const s = sandbox();
   user(s);
   s.route(`POST ${P}/items`, EXISTS, 422);
-  s.route(`GET ${P}/items?per_page=100`, [item(500, 7, {}, "other/repo"), item(501, 7)]);
+  s.route(`GET ${P}/items?per_page=100`, [
+    item(500, 7, {}, "other/repo"),
+    item(501, 7),
+  ]);
   const r = s.run(s.repo, ["project", "add", "acme", "3", "--issue", "7"]);
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(r.json(), { id: 501, added: false });
@@ -269,9 +312,18 @@ test("project set: patches the item of the issue", () => {
   setup(s);
   const r = set(s, "--field", "Estimate", "--value", "3.5");
   assert.equal(r.status, 0, r.err);
-  assert.deepEqual(r.json(), { item: 500, added: false, field: "Estimate", value: 3.5 });
+  assert.deepEqual(r.json(), {
+    item: 500,
+    added: false,
+    field: "Estimate",
+    value: 3.5,
+  });
   assert.deepEqual(writes(s), [
-    { method: "PATCH", path: `${P}/items/500`, body: { fields: [{ id: 11, value: 3.5 }] } },
+    {
+      method: "PATCH",
+      path: `${P}/items/500`,
+      body: { fields: [{ id: 11, value: 3.5 }] },
+    },
   ]);
 });
 
@@ -282,10 +334,10 @@ test("project set: adds the issue when it is not in the project", () => {
   const r = set(s, "--field", "Estimate", "--value", "2");
   assert.equal(r.status, 0, r.err);
   assert.equal(r.json().added, true);
-  assert.deepEqual(writes(s).map((call) => `${call.method} ${call.path}`), [
-    `POST ${P}/items`,
-    `PATCH ${P}/items/500`,
-  ]);
+  assert.deepEqual(
+    writes(s).map((call) => `${call.method} ${call.path}`),
+    [`POST ${P}/items`, `PATCH ${P}/items/500`],
+  );
 });
 
 test("project set: matches the repo, not only the number", () => {
@@ -367,10 +419,15 @@ test("project set: text goes as it is; a field type it cannot write exits 2", ()
   setup(s);
   const r = set(s, "--field", "Notes", "--value", "- a, b");
   assert.equal(r.status, 0, r.err);
-  assert.deepEqual(writes(s)[0].body, { fields: [{ id: 13, value: "- a, b" }] });
+  assert.deepEqual(writes(s)[0].body, {
+    fields: [{ id: 13, value: "- a, b" }],
+  });
   const t = set(s, "--field", "Title", "--value", "x");
   assert.equal(t.status, 2);
-  assert.match(t.err, /Title is a title field: only number, text, date and single_select can be set/);
+  assert.match(
+    t.err,
+    /Title is a title field: only number, text, date and single_select can be set/,
+  );
 });
 
 test("project set: missing --issue, --field or --value exits 2", () => {
@@ -386,7 +443,8 @@ test("project set: missing --issue, --field or --value exits 2", () => {
   }
 });
 
-const GUIDE = /https:\/\/github\.com\/ramon-sg\/github-rest\/blob\/main\/docs\/projects-connector\.md/;
+const GUIDE =
+  /https:\/\/github\.com\/ramon-sg\/github-rest\/blob\/main\/docs\/projects-connector\.md/;
 
 test("project: in Claude's cloud it exits 3 before calling GitHub and links the connector guide", () => {
   const s = sandbox();
@@ -394,7 +452,18 @@ test("project: in Claude's cloud it exits 3 before calling GitHub and links the 
     ["project", "fields", "acme", "3"],
     ["project", "items", "acme", "3"],
     ["project", "add", "acme", "3", "--issue", "7"],
-    ["project", "set", "acme", "3", "--issue", "7", "--field", "Estimate", "--value", "2"],
+    [
+      "project",
+      "set",
+      "acme",
+      "3",
+      "--issue",
+      "7",
+      "--field",
+      "Estimate",
+      "--value",
+      "2",
+    ],
   ]) {
     const r = s.run(s.repo, args, { CLAUDE_CODE_REMOTE: "true" });
     assert.equal(r.status, 3, args.join(" "));
@@ -420,7 +489,11 @@ test("project: the cloud proxy's 403 also exits 3 when the variable is missing",
 test("project: any other 403 exits 1 with GitHub's message", () => {
   const s = sandbox();
   user(s);
-  s.route(`GET ${P}/fields?per_page=100`, { message: "Resource not accessible" }, 403);
+  s.route(
+    `GET ${P}/fields?per_page=100`,
+    { message: "Resource not accessible" },
+    403,
+  );
   const r = s.run(s.repo, ["project", "fields", "acme", "3"]);
   assert.equal(r.status, 1);
   assert.match(r.err, /Resource not accessible/);

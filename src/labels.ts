@@ -97,6 +97,7 @@ export async function createLabel(
     `repos/${repo}/labels/${encodeURIComponent(label.name)}`,
     fields,
   );
-  if (!update.ok) throw failure(update, `could not update the label ${label.name}`);
+  if (!update.ok)
+    throw failure(update, `could not update the label ${label.name}`);
   return { created: false };
 }

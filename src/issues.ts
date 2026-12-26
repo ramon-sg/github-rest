@@ -174,10 +174,14 @@ export async function createIssue(
   const warnings = [
     ...(missing.length === 0
       ? []
-      : [`GitHub did not assign ${missing.join(", ")} to issue #${raw.number}.`]),
+      : [
+          `GitHub did not assign ${missing.join(", ")} to issue #${raw.number}.`,
+        ]),
     ...(unlabeled.length === 0
       ? []
-      : [`GitHub did not add ${unlabeled.join(", ")} to issue #${raw.number}.`]),
+      : [
+          `GitHub did not add ${unlabeled.join(", ")} to issue #${raw.number}.`,
+        ]),
   ];
   return { number: raw.number, url: raw.html_url, warnings };
 }
@@ -274,7 +278,8 @@ export async function listIssues(
       `repos/${repo}/issues?${query}&per_page=${PAGE_SIZE}&page=${page}`,
     );
     if (!res.ok || !Array.isArray(res.data)) {
-      if (page === 1) throw failure(res, `could not list the issues of ${repo}`);
+      if (page === 1)
+        throw failure(res, `could not list the issues of ${repo}`);
       return { issues, truncated: true };
     }
     for (const raw of res.data as RestIssue[]) {

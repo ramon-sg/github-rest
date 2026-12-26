@@ -63,7 +63,8 @@ export async function projectCommand(
   args: string[],
 ): Promise<void> {
   const [sub, owner, n, ...extra] = args;
-  if (owner === undefined || extra.length > 0) throw new UsageError(PROJECT_USAGE);
+  if (owner === undefined || extra.length > 0)
+    throw new UsageError(PROJECT_USAGE);
   const ref: ProjectRef = { owner, number: issueNumber(n) };
   if (sub === "fields") return emit(await projectFields(ref));
   if (sub === "items") {
@@ -74,7 +75,8 @@ export async function projectCommand(
     return emit(items, truncated ? [TRUNCATED] : []);
   }
   if (sub === "add") {
-    if (flags.issue === undefined) throw new UsageError("project add needs --issue <n>.");
+    if (flags.issue === undefined)
+      throw new UsageError("project add needs --issue <n>.");
     const number = issueNumber(flags.issue);
     return emit(await addProjectItem(ref, { repo: repoOf(flags), number }));
   }

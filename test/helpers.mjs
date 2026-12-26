@@ -180,7 +180,11 @@ export function sandbox() {
         },
       });
       const graphql = this.calls().filter((call) => call.path === "graphql");
-      assert.deepEqual(graphql, [], "github-rest must only call REST endpoints");
+      assert.deepEqual(
+        graphql,
+        [],
+        "github-rest must only call REST endpoints",
+      );
       return {
         status: r.status,
         out: r.stdout,

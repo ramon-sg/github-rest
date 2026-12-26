@@ -40,7 +40,8 @@ export class ProjectsBlockedError extends GitHubError {
  * there (claude.ai/code and scheduled tasks), and not on a regular machine.
  * @returns True in the cloud.
  */
-export const inClaudeCloud = (): boolean => process.env.CLAUDE_CODE_REMOTE === "true";
+export const inClaudeCloud = (): boolean =>
+  process.env.CLAUDE_CODE_REMOTE === "true";
 
 /**
  * Runs a Projects call only outside Claude's cloud. In the cloud it throws before calling
@@ -155,7 +156,9 @@ export const projectName = (ref: ProjectRef): string =>
  * @example await projectFields({ owner: "acme", number: 3 })
  */
 export function projectFields(ref: ProjectRef): Promise<ProjectField[]> {
-  return unlessBlocked(async () => fieldsAt(await pathOf(ref), projectName(ref)));
+  return unlessBlocked(async () =>
+    fieldsAt(await pathOf(ref), projectName(ref)),
+  );
 }
 
 /**
@@ -166,7 +169,10 @@ export function projectFields(ref: ProjectRef): Promise<ProjectField[]> {
  * @throws GitHubError (404) if no field matches, or if several match ignoring case.
  * @example fieldByName(fields, "estimate").name // "Estimate"
  */
-export function fieldByName(fields: ProjectField[], name: string): ProjectField {
+export function fieldByName(
+  fields: ProjectField[],
+  name: string,
+): ProjectField {
   const exact = fields.find((field) => field.name === name);
   if (exact !== undefined) return exact;
   const lower = name.toLowerCase();
@@ -209,7 +215,11 @@ function labelOf(value: unknown): string {
   for (const key of ["raw", "title", "full_name", "login", "name"]) {
     const v = o[key];
     if (typeof v === "string") return v;
-    if (typeof v === "object" && v !== null && typeof (v as { raw?: unknown }).raw === "string")
+    if (
+      typeof v === "object" &&
+      v !== null &&
+      typeof (v as { raw?: unknown }).raw === "string"
+    )
       return (v as { raw: string }).raw;
   }
   if (typeof o.number === "number") return `#${o.number}`;
@@ -272,7 +282,9 @@ export function projectItems(
   ref: ProjectRef,
   opts: { fields?: string[] } = {},
 ): Promise<{ items: ProjectItem[]; truncated: boolean }> {
-  return unlessBlocked(async () => itemsAt(await pathOf(ref), ref, opts.fields));
+  return unlessBlocked(async () =>
+    itemsAt(await pathOf(ref), ref, opts.fields),
+  );
 }
 
 /**
@@ -339,7 +351,9 @@ async function findItem(
  * @returns True if it already is.
  */
 const alreadyThere = (data: unknown): boolean =>
-  /already exists/i.test(String((data as { message?: unknown } | null)?.message ?? ""));
+  /already exists/i.test(
+    String((data as { message?: unknown } | null)?.message ?? ""),
+  );
 
 /**
  * Adds an issue to a project. If it is already there, it gives its item; GitHub answers 422
@@ -481,12 +495,17 @@ async function setAt(
   change: FieldChange,
 ): Promise<{ item: number; added: boolean; field: string; value: FieldValue }> {
   const path = await pathOf(ref);
-  const field = fieldByName(await fieldsAt(path, projectName(ref)), change.field);
+  const field = fieldByName(
+    await fieldsAt(path, projectName(ref)),
+    change.field,
+  );
   const { send, shown } = toPatchValue(field, change.value);
   const issue = { repo: change.repo, number: change.number };
   const found = await findItem(path, ref, issue);
   const { id, added } =
-    found === undefined ? await addAt(path, ref, issue) : { id: found.id, added: false };
+    found === undefined
+      ? await addAt(path, ref, issue)
+      : { id: found.id, added: false };
   const res = await ghApi("PATCH", `${path}/items/${id}`, {
     fields: [{ id: field.id, value: send }],
   });

@@ -55,7 +55,9 @@ const origin = process.env.FAKE_GH_ORIGIN;
 if (status < 300 && origin && method === "POST" && path.endsWith("/git/refs")) {
   execFileSync("git", ["-C", origin, "update-ref", body.ref, body.sha]);
 }
-process.stdout.write(head(status, route.headers) + JSON.stringify(route.body ?? {}));
+process.stdout.write(
+  head(status, route.headers) + JSON.stringify(route.body ?? {}),
+);
 if (status >= 300) {
   process.stderr.write(
     `gh: ${route.body?.message ?? "error"} (HTTP ${status})\n`,

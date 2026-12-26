@@ -228,8 +228,7 @@ export async function replyToComment(
 ): Promise<{ id: number; url: string }> {
   const found = await ghApi("GET", `repos/${repo}/pulls/comments/${commentId}`);
   if (!found.ok) throw failure(found, `could not read comment ${commentId}`);
-  const root =
-    (found.data as RestReviewComment).in_reply_to_id ?? commentId;
+  const root = (found.data as RestReviewComment).in_reply_to_id ?? commentId;
   const res = await ghApi(
     "POST",
     `repos/${repo}/pulls/${n}/comments/${root}/replies`,

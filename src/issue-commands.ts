@@ -172,7 +172,10 @@ async function issueByNumber(
  * @param args - Positionals after `issue`.
  * @throws UsageError or GitHubError.
  */
-export async function issueCommand(flags: Flags, args: string[]): Promise<void> {
+export async function issueCommand(
+  flags: Flags,
+  args: string[],
+): Promise<void> {
   const [sub, ...rest] = args;
   if (sub === "create" && rest.length === 0) return issueCreate(flags);
   if (sub === "list" && rest.length === 0) {
@@ -216,7 +219,10 @@ async function labelCreate(flags: Flags, name: string): Promise<void> {
  * @param args - Positionals after `label`.
  * @throws UsageError or GitHubError.
  */
-export async function labelCommand(flags: Flags, args: string[]): Promise<void> {
+export async function labelCommand(
+  flags: Flags,
+  args: string[],
+): Promise<void> {
   const [sub, name, ...extra] = args;
   if (sub === "list" && name === undefined) {
     const { labels, truncated } = await listLabels(repoOf(flags));
@@ -224,5 +230,7 @@ export async function labelCommand(flags: Flags, args: string[]): Promise<void> 
   }
   if (sub === "create" && name !== undefined && extra.length === 0)
     return labelCreate(flags, name);
-  throw new UsageError("label usage: list | create <name> [--color <hex>] [--description <d>] [--force]");
+  throw new UsageError(
+    "label usage: list | create <name> [--color <hex>] [--description <d>] [--force]",
+  );
 }

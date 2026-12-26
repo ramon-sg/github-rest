@@ -65,7 +65,7 @@ github-rest --version
 - **`pr find`** and **`pr view`** print `{number, state, isDraft, headRefOid, title, body, url}`, the
   fields of `gh pr view --json`.
 - **`pr comments`** groups the diff comments by thread: `[{id, user, path, line, outdated,
-  body, url, createdAt, replies}]`. Whether a thread is resolved only exists in GraphQL.
+body, url, createdAt, replies}]`. Whether a thread is resolved only exists in GraphQL.
 - **`pr reply`** accepts the id of any comment of the thread.
 - **`pr commits`** prints `[{sha, parents, message, author: {name, email, date}, committedAt}]`,
   oldest first (GitHub lists up to 250).
@@ -101,10 +101,10 @@ be a GitHub URL (https, `git@`, `ssh://`) or the local git proxy of Claude's clo
 
 Projects v2 goes a different way on each side:
 
-| Where | How | Why |
-|---|---|---|
-| A regular machine | `github-rest project …` (REST through your `gh` session) | |
-| Claude's cloud | The GitHub connector's tools: `projects_list`, `projects_get`, `projects_write` | Its GitHub proxy answers 403 to every Projects path |
+| Where             | How                                                                             | Why                                                 |
+| ----------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- |
+| A regular machine | `github-rest project …` (REST through your `gh` session)                        |                                                     |
+| Claude's cloud    | The GitHub connector's tools: `projects_list`, `projects_get`, `projects_write` | Its GitHub proxy answers 403 to every Projects path |
 
 Claude Code sets `CLAUDE_CODE_REMOTE=true` in cloud sessions (claude.ai/code and scheduled
 tasks). With it, `github-rest project …` exits 3 before calling GitHub and prints the
@@ -147,15 +147,15 @@ number field named `Probe`) and puts every value back. This is what it measured:
 scripts/probe-projects.sh <owner> <project-n> <repo> <issue-n> <pr-n> [<archived-item-id>]
 ```
 
-| Endpoint | Local (2026-11-07) | Claude's cloud (2026-11-07) |
-|---|---|---|
-| `GET …/projectsV2/{n}/fields` | 200 | 403 |
-| `GET …/projectsV2/{n}/items?fields[]=…` (cursor in `Link`) | 200 | 403 |
-| `GET …/projectsV2/{n}/items/{id}` | 200 | 403 |
-| `POST …/projectsV2/{n}/items` | 201; 422 if the issue is already there | not tried (reads failed) |
-| `PATCH …/projectsV2/{n}/items/{id}` | 200; 422 if the item is archived | not tried |
-| `DELETE …/projectsV2/{n}/items/{id}` | 204 | not tried |
-| `GET repos/{r}/pulls/{n}/commits` | 200 | 200 |
+| Endpoint                                                   | Local (2026-11-07)                     | Claude's cloud (2026-11-07) |
+| ---------------------------------------------------------- | -------------------------------------- | --------------------------- |
+| `GET …/projectsV2/{n}/fields`                              | 200                                    | 403                         |
+| `GET …/projectsV2/{n}/items?fields[]=…` (cursor in `Link`) | 200                                    | 403                         |
+| `GET …/projectsV2/{n}/items/{id}`                          | 200                                    | 403                         |
+| `POST …/projectsV2/{n}/items`                              | 201; 422 if the issue is already there | not tried (reads failed)    |
+| `PATCH …/projectsV2/{n}/items/{id}`                        | 200; 422 if the item is archived       | not tried                   |
+| `DELETE …/projectsV2/{n}/items/{id}`                       | 204                                    | not tried                   |
+| `GET repos/{r}/pulls/{n}/commits`                          | 200                                    | 200                         |
 
 `…` is `users/{owner}` or `orgs/{owner}`.
 

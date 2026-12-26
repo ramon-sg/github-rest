@@ -158,6 +158,25 @@ export function sandbox() {
       symlinkSync(gitPath, join(only, "git"));
       return only;
     },
+    // Calls the library in this process: gh is looked up in the PATH and reads FAKE_GH_* from the
+    // environment, so both are set for the call and restored after it.
+    async lib(call) {
+      writeFileSync(routesFile, JSON.stringify(routes));
+      writeFileSync(log, "");
+      const saved = { ...process.env };
+      Object.assign(process.env, {
+        PATH: `${bin}:${process.env.PATH}`,
+        FAKE_GH_ROUTES: routesFile,
+        FAKE_GH_LOG: log,
+      });
+      try {
+        return await call();
+      } finally {
+        process.env.PATH = saved.PATH;
+        delete process.env.FAKE_GH_ROUTES;
+        delete process.env.FAKE_GH_LOG;
+      }
+    },
     run(cwd, args, env = {}) {
       writeFileSync(routesFile, JSON.stringify(routes));
       writeFileSync(log, "");
@@ -180,7 +199,11 @@ export function sandbox() {
         },
       });
       const graphql = this.calls().filter((call) => call.path === "graphql");
-      assert.deepEqual(graphql, [], "github-rest must only call REST endpoints");
+      assert.deepEqual(
+        graphql,
+        [],
+        "github-rest must only call REST endpoints",
+      );
       return {
         status: r.status,
         out: r.stdout,

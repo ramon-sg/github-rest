@@ -16,18 +16,25 @@ export {
   type NewIssue,
   viewIssue,
 } from "./issues.js";
-export { createLabel, type Label, listLabels, type NewLabel } from "./labels.js";
+export {
+  createLabel,
+  type Label,
+  listLabels,
+  type NewLabel,
+} from "./labels.js";
 export type { Local } from "./local.js";
 export { closesIssue, issueBranchRe, prIssues, refsIssue } from "./match.js";
 export {
   createPr,
   findPr,
   getPr,
+  listPrs,
   type NewPr,
   type Pr,
   type PrChange,
   type PrCommit,
   prCommits,
+  type PrFilter,
   type PrState,
   updatePr,
 } from "./pulls.js";

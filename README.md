@@ -55,6 +55,8 @@ github-rest --version
 - **`issue list`** leaves PRs out and returns up to 100 issues by default, with the fields of
   `issue view`. `--missing-heading` keeps the ones whose body does not contain that text
   (for example `**Rama sugerida`, which also matches `**Rama sugerida:**`). It reads at most 1000 items and warns if there were more.
+- **`issue view` and `issue list`** give `stateReason`, how a closed issue was closed:
+  `completed`, `not_planned` or `duplicate`; `null` while it is open or if GitHub does not say.
 - **`issue comments` and `issue comment`** also work with a PR number: they are the PR's
   conversation, not the comments on its diff.
 - **`label create --force`** updates the color and description if the label exists, so a
@@ -65,7 +67,7 @@ github-rest --version
 - **`pr find`** and **`pr view`** print `{number, state, isDraft, headRefOid, title, body, url}`, the
   fields of `gh pr view --json`.
 - **`pr comments`** groups the diff comments by thread: `[{id, user, path, line, outdated,
-  body, url, createdAt, replies}]`. Whether a thread is resolved only exists in GraphQL.
+body, url, createdAt, replies}]`. Whether a thread is resolved only exists in GraphQL.
 - **`pr reply`** accepts the id of any comment of the thread.
 - **`pr commits`** prints `[{sha, parents, message, author: {name, email, date}, committedAt}]`,
   oldest first (GitHub lists up to 250).
@@ -101,10 +103,10 @@ be a GitHub URL (https, `git@`, `ssh://`) or the local git proxy of Claude's clo
 
 Projects v2 goes a different way on each side:
 
-| Where | How | Why |
-|---|---|---|
-| A regular machine | `github-rest project …` (REST through your `gh` session) | |
-| Claude's cloud | The GitHub connector's tools: `projects_list`, `projects_get`, `projects_write` | Its GitHub proxy answers 403 to every Projects path |
+| Where             | How                                                                             | Why                                                 |
+| ----------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- |
+| A regular machine | `github-rest project …` (REST through your `gh` session)                        |                                                     |
+| Claude's cloud    | The GitHub connector's tools: `projects_list`, `projects_get`, `projects_write` | Its GitHub proxy answers 403 to every Projects path |
 
 Claude Code sets `CLAUDE_CODE_REMOTE=true` in cloud sessions (claude.ai/code and scheduled
 tasks). With it, `github-rest project …` exits 3 before calling GitHub and prints the
@@ -147,15 +149,15 @@ number field named `Probe`) and puts every value back. This is what it measured:
 scripts/probe-projects.sh <owner> <project-n> <repo> <issue-n> <pr-n> [<archived-item-id>]
 ```
 
-| Endpoint | Local (2026-11-07) | Claude's cloud (2026-11-07) |
-|---|---|---|
-| `GET …/projectsV2/{n}/fields` | 200 | 403 |
-| `GET …/projectsV2/{n}/items?fields[]=…` (cursor in `Link`) | 200 | 403 |
-| `GET …/projectsV2/{n}/items/{id}` | 200 | 403 |
-| `POST …/projectsV2/{n}/items` | 201; 422 if the issue is already there | not tried (reads failed) |
-| `PATCH …/projectsV2/{n}/items/{id}` | 200; 422 if the item is archived | not tried |
-| `DELETE …/projectsV2/{n}/items/{id}` | 204 | not tried |
-| `GET repos/{r}/pulls/{n}/commits` | 200 | 200 |
+| Endpoint                                                   | Local (2026-11-07)                     | Claude's cloud (2026-11-07) |
+| ---------------------------------------------------------- | -------------------------------------- | --------------------------- |
+| `GET …/projectsV2/{n}/fields`                              | 200                                    | 403                         |
+| `GET …/projectsV2/{n}/items?fields[]=…` (cursor in `Link`) | 200                                    | 403                         |
+| `GET …/projectsV2/{n}/items/{id}`                          | 200                                    | 403                         |
+| `POST …/projectsV2/{n}/items`                              | 201; 422 if the issue is already there | not tried (reads failed)    |
+| `PATCH …/projectsV2/{n}/items/{id}`                        | 200; 422 if the item is archived       | not tried                   |
+| `DELETE …/projectsV2/{n}/items/{id}`                       | 204                                    | not tried                   |
+| `GET repos/{r}/pulls/{n}/commits`                          | 200                                    | 200                         |
 
 `…` is `users/{owner}` or `orgs/{owner}`.
 
@@ -169,6 +171,18 @@ const { output, warnings } = await readWork("acme/widgets", [42]);
 
 When the working directory (or `opts.cwd`) is a checkout of that repo, `readWork` also reads
 the local state and, to do so, runs `git fetch --prune` and `git worktree prune` there.
+
+`listPrs(repo, { state, limit })` returns `{prs, truncated}`: the PRs of the repo, newest
+first, `open` ones and up to 100 unless told otherwise. It reads at most 1000:
+`truncated` is true if there were more or a later page failed, not when `limit` cuts the list.
+
+```ts
+import { listPrs } from "@ramon-sg/github-rest";
+const { prs } = await listPrs("acme/widgets", {
+  state: "all",
+  limit: Infinity,
+});
+```
 
 `prIssues(branch, body)` says which issues a PR names, with the same rules as
 `issue-work --json` (below): the number of its branch and the `#n` of its closing or
@@ -207,6 +221,11 @@ prIssues("feat/19-split-hours", "Closes #19\nCloses #6"); // [6, 19]
 
 ```bash
 npm install && npm test
+npm run lint          # Oxlint, with type-aware rules
+npm run format        # Prettier; format:check only reports
 ```
+
+The lint needs Node `^22.22.2 || >=24.15.0`. The pending rules per file are at the end of
+`.oxlintrc.json`: that list only shrinks.
 
 A new version is published with a `v*` tag (GitHub Actions, npm Trusted Publisher).

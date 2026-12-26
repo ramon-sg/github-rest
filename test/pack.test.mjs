@@ -34,7 +34,11 @@ test("the package has the build and no tests nor sources", () => {
 });
 
 test("the package has no runtime dependencies", () => {
-  for (const key of ["dependencies", "peerDependencies", "optionalDependencies"])
+  for (const key of [
+    "dependencies",
+    "peerDependencies",
+    "optionalDependencies",
+  ])
     assert.deepEqual(Object.keys(pkg[key] ?? {}), [], key);
 });
 
@@ -75,7 +79,9 @@ test("the import scan sees every way to load a package", () => {
     [],
   );
   assert.deepEqual(
-    foreignImports('/**\n * Derived from `OPTIONS`.\n */\n// import "pkg"\nconst u = "https://x";'),
+    foreignImports(
+      '/**\n * Derived from `OPTIONS`.\n */\n// import "pkg"\nconst u = "https://x";',
+    ),
     [],
   );
 });
@@ -96,6 +102,8 @@ test("dist only imports node builtins and its own files, also in its types", () 
 
 test("the bin is dist/cli.js and starts with a node shebang", () => {
   assert.equal(pkg.bin["github-rest"], "dist/cli.js");
-  const first = readFileSync(join(ROOT, "dist", "cli.js"), "utf8").split("\n")[0];
+  const first = readFileSync(join(ROOT, "dist", "cli.js"), "utf8").split(
+    "\n",
+  )[0];
   assert.equal(first, "#!/usr/bin/env node");
 });

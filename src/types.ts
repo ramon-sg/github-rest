@@ -14,11 +14,12 @@ export interface RestIssue {
   number: number;
   title: string;
   state: "open" | "closed";
+  state_reason?: string | null;
   body: string | null;
   html_url: string;
   node_id: string;
-  labels: (string | { name?: string })[];
-  assignees: { login: string }[] | null;
+  labels: Array<string | { name?: string }>;
+  assignees: Array<{ login: string }> | null;
   pull_request?: unknown;
 }
 
@@ -96,7 +97,7 @@ export interface RestStatus {
 /** A commit of a PR (`GET repos/{r}/pulls/{n}/commits`). */
 export interface RestPrCommit {
   sha: string;
-  parents: { sha: string }[];
+  parents: Array<{ sha: string }>;
   commit: {
     message: string;
     author: { name: string; email: string; date: string } | null;
@@ -109,7 +110,7 @@ export interface RestProjectField {
   id: number;
   name: string;
   data_type: string;
-  options?: { id: string; name: { raw: string } }[];
+  options?: Array<{ id: string; name: { raw: string } }>;
 }
 
 /** A field value of a project item; `value` depends on `data_type`. */

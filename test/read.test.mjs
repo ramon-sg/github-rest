@@ -289,7 +289,10 @@ test("a renamed repo: later calls use its current full_name", () => {
   s.route("GET repos/acme/widgets/issues/42", issue(42));
   s.page("repos/acme/widgets/branches", [{ name: "main" }]);
   s.page("repos/acme/widgets/issues/42/timeline", [crossRef(7)]);
-  s.route("GET repos/acme/widgets/pulls/7", pull(7, "OPEN", "chore/x", "Ver #42"));
+  s.route(
+    "GET repos/acme/widgets/pulls/7",
+    pull(7, "OPEN", "chore/x", "Ver #42"),
+  );
   const r = s.run(s.outside, ["issue-work", "42", "-R", "old/name", "--json"]);
   assert.equal(r.status, 0, r.err);
   const out = r.json();

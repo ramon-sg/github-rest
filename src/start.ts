@@ -31,6 +31,7 @@ async function branchOid(repo: string, branch: string): Promise<string | null> {
   const res = await ghApi("GET", `repos/${repo}/git/ref/heads/${path}`);
   if (res.status === 404) return null;
   if (!res.ok) throw failure(res, `could not read branch ${branch}`);
+
   // NOTE: what matters for "exists" is the 200; the sha may be missing in minimal responses.
   return (res.data as { object?: { sha?: string } }).object?.sha ?? "";
 }
@@ -51,11 +52,13 @@ async function createBranch(
     ref: `refs/heads/${branch}`,
     sha: oid,
   });
-  if (!res.ok)
+
+  if (!res.ok) {
     throw failure(
       res,
       `could not create branch ${branch} in ${repo.full_name} (no push permission?)`,
     );
+  }
 }
 
 /**
@@ -78,18 +81,24 @@ export async function startBranch(
   const repoRes = await ghApi("GET", `repos/${repo}`);
   if (!repoRes.ok) throw failure(repoRes, `could not read ${repo} on GitHub`);
   const info = repoRes.data as RestRepo;
-  if ((await branchOid(repo, branch)) !== null)
-    throw new GitHubError(
-      `branch ${branch} already exists in ${repo}.`,
-      422,
-    );
+  if ((await branchOid(repo, branch)) !== null) {
+    throw new GitHubError(`branch ${branch} already exists in ${repo}.`, 422);
+  }
+
   const issue = await fetchIssue(repo, n);
-  if (issue === null)
+  if (issue === null) {
     throw new GitHubError(`issue #${n} does not exist in ${repo}.`, 404);
+  }
+
   const base = opts.base ?? info.default_branch;
   const oid = await branchOid(repo, base);
-  if (oid === null)
-    throw new GitHubError(`base branch ${base} does not exist in ${repo}.`, 404);
+  if (oid === null) {
+    throw new GitHubError(
+      `base branch ${base} does not exist in ${repo}.`,
+      404,
+    );
+  }
+
   await createBranch(info, branch, oid);
   const cwd = opts.cwd ?? process.cwd();
   if (isCheckoutOf(repo, cwd)) {
@@ -103,10 +112,13 @@ export async function startBranch(
       ],
       { cwd },
     );
-    if (fetch.status !== 0)
+
+    if (fetch.status !== 0) {
       warnings.push(
         "created the branch on GitHub, but could not fetch it with git fetch.",
       );
+    }
   }
+
   return { result: { repo, branch, base, oid }, warnings };
 }

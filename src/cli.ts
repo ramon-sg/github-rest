@@ -56,20 +56,25 @@ Every command takes -R owner/repo. Labels and assignees also take commas (--labe
  * @throws UsageError or GitHubError.
  */
 async function startCommand(flags: Flags, args: string[]): Promise<void> {
-  if (args.length !== 1 || flags.branch === undefined)
+  if (args.length !== 1 || flags.branch === undefined) {
     throw new UsageError("start needs <n> and --branch <branch>.");
+  }
+
   const n = issueNumber(args[0]);
   if (
     spawnSync("git", ["check-ref-format", "--branch", flags.branch]).status !==
     0
-  )
+  ) {
     throw new UsageError(`invalid branch: ${flags.branch}`);
+  }
+
   const { result, warnings } = await startBranch(
     repoOf(flags),
     n,
     flags.branch,
     flags.base === undefined ? {} : { base: flags.base },
   );
+
   emit(result, warnings);
 }
 
@@ -82,12 +87,15 @@ async function startCommand(flags: Flags, args: string[]): Promise<void> {
 async function issueWorkCommand(flags: Flags, args: string[]): Promise<void> {
   if (args[0] === "start") return startCommand(flags, args.slice(1));
   if (args.length === 0) throw new UsageError("missing the issue number.");
-  if (!flags.json)
+  if (!flags.json) {
     throw new UsageError("only JSON output is available for now: add --json.");
+  }
+
   const numbers = args.map(issueNumber);
   const { output, warnings } = await readWork(repoOf(flags), numbers, {
     fetch: !flags["no-fetch"],
   });
+
   emit(output, warnings);
 }
 
@@ -99,6 +107,7 @@ function packageVersion(): string {
   const pkg = JSON.parse(
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
   ) as { version: string };
+
   return pkg.version;
 }
 
@@ -112,45 +121,46 @@ export async function main(argv: string[]): Promise<number> {
   const { flags, args } = parse(argv);
   if (flags.help) {
     process.stdout.write(`${USAGE}\n`);
+
     return 0;
   }
+
   if (flags.version) {
     process.stdout.write(`${packageVersion()}\n`);
+
     return 0;
   }
+
   const [group, ...rest] = args;
   if (group === "issue-work") await issueWorkCommand(flags, rest);
   else if (group === "issue") await issueCommand(flags, rest);
   else if (group === "pr") await prCommand(flags, rest);
   else if (group === "label") await labelCommand(flags, rest);
   else if (group === "project") await projectCommand(flags, rest);
-  else
+  else {
     throw new UsageError(
       group === undefined
         ? "missing the command."
         : `unknown command: ${group}`,
     );
+  }
+
   return 0;
 }
 
-main(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    if (error instanceof ProjectsBlockedError) {
-      process.stderr.write(`github-rest: ${error.message}\n`);
-      process.exitCode = 3;
-      return;
-    }
-    if (error instanceof UsageError) {
-      process.stderr.write(`github-rest: ${error.message}\n${USAGE}\n`);
-      process.exitCode = 2;
-      return;
-    }
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  if (error instanceof ProjectsBlockedError) {
+    process.stderr.write(`github-rest: ${error.message}\n`);
+    process.exitCode = 3;
+  } else if (error instanceof UsageError) {
+    process.stderr.write(`github-rest: ${error.message}\n${USAGE}\n`);
+    process.exitCode = 2;
+  } else {
     process.stderr.write(
       `github-rest: ${error instanceof Error ? error.message : String(error)}\n`,
     );
     process.exitCode = 1;
-  },
-);
+  }
+}

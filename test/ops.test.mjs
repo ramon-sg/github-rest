@@ -20,6 +20,7 @@ test("issue view: the fields of gh --json", () => {
     url: "https://github.com/acme/widgets/issues/42",
     labels: [{ name: "docs" }, { name: "bug" }],
     assignees: [{ login: "ana" }],
+    stateReason: null,
   });
 });
 
@@ -248,7 +249,16 @@ test("pr create: a title and body that start with a dash arrive unchanged", () =
   assert.equal(sent.title, "-x");
   assert.equal(sent.body, "- [ ] item");
   const dashes = s.run(s.repo, [
-    "pr", "create", "--head", "h", "--base", "main", "--title", "T", "--body", "--",
+    "pr",
+    "create",
+    "--head",
+    "h",
+    "--base",
+    "main",
+    "--title",
+    "T",
+    "--body",
+    "--",
   ]);
   assert.equal(dashes.status, 0, dashes.err);
   assert.equal(s.calls().at(-1).body.body, "--");
@@ -258,4 +268,82 @@ test("a string option with no value at the end exits with 2", () => {
   const s = sandbox();
   assert.equal(s.run(s.repo, ["pr", "find", "x", "--title"]).status, 2);
   assert.equal(s.run(s.repo, ["pr", "find", "x", "-R"]).status, 2);
+});
+
+const PULLS = "repos/acme/widgets/pulls?state=all";
+
+const prPage = (page, size) =>
+  Array.from({ length: size }, (_, i) =>
+    pull(page * 1000 + i, "MERGED", "feat/1-x"),
+  );
+
+const listAllPrs = async (s) => {
+  const { listPrs } = await import("../dist/index.js");
+
+  return s.lib(() =>
+    listPrs("acme/widgets", { state: "all", limit: Infinity }),
+  );
+};
+
+test("listPrs: reads page by page until a short one", async () => {
+  const s = sandbox();
+  s.page(PULLS, prPage(1, 100), 1);
+  s.page(PULLS, prPage(2, 1), 2);
+
+  const { prs, truncated } = await listAllPrs(s);
+
+  assert.equal(prs.length, 101);
+  assert.equal(truncated, false);
+  assert.equal(prs[0].state, "MERGED");
+  assert.deepEqual(
+    s.calls().map((call) => call.path),
+    [`${PULLS}&per_page=100&page=1`, `${PULLS}&per_page=100&page=2`],
+  );
+});
+
+test("listPrs: open by default and stops at the limit, 100 unless given", async () => {
+  const s = sandbox();
+  s.page("repos/acme/widgets/pulls?state=open", prPage(1, 100));
+  const { listPrs } = await import("../dist/index.js");
+
+  const byDefault = await s.lib(() => listPrs("acme/widgets"));
+  assert.equal(byDefault.prs.length, 100);
+  assert.equal(byDefault.truncated, false);
+  assert.equal(s.calls().length, 1);
+
+  const two = await s.lib(() => listPrs("acme/widgets", { limit: 2 }));
+  assert.deepEqual(
+    two.prs.map((pr) => pr.number),
+    [1000, 1001],
+  );
+  assert.equal(two.truncated, false);
+});
+
+test("listPrs: ten full pages are the ceiling and mark the list as cut", async () => {
+  const s = sandbox();
+  for (let page = 1; page <= 10; page += 1)
+    s.page(PULLS, prPage(page, 100), page);
+
+  const { prs, truncated } = await listAllPrs(s);
+
+  assert.equal(prs.length, 1000);
+  assert.equal(truncated, true);
+  assert.equal(s.calls().length, 10);
+});
+
+test("listPrs: a failed first page throws, a later one cuts the list", async () => {
+  const s = sandbox();
+  const { GitHubError } = await import("../dist/index.js");
+  await assert.rejects(
+    listAllPrs(s),
+    (error) =>
+      error instanceof GitHubError &&
+      error.status === 404 &&
+      /could not list the PRs of acme\/widgets/.test(error.message),
+  );
+
+  s.page(PULLS, prPage(1, 100), 1);
+  const { prs, truncated } = await listAllPrs(s);
+  assert.equal(prs.length, 100);
+  assert.equal(truncated, true);
 });

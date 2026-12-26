@@ -34,6 +34,7 @@ export function envRepo(value: string | undefined): string | null {
   if (value === undefined || value === "") return null;
   const match = GH_REPO_RE.exec(value);
   if (match === null) throw new InvalidRepoEnvError(value);
+
   return match[1] ?? null;
 }
 
@@ -49,7 +50,9 @@ export function originRepo(cwd = process.cwd()): string | null {
     cwd,
     encoding: "utf8",
   });
+
   if (run.status !== 0) return null;
+
   return ORIGIN_RE.exec(run.stdout.trim())?.[1] ?? null;
 }
 
@@ -90,6 +93,7 @@ export const sameRepo = (a: string, b: string) =>
  */
 export function isCheckoutOf(repo: string, cwd = process.cwd()): boolean {
   const origin = originRepo(cwd);
+
   return origin !== null && sameRepo(origin, repo);
 }
 
@@ -101,5 +105,6 @@ export function isCheckoutOf(repo: string, cwd = process.cwd()): boolean {
  */
 export function splitRepo(repo: string): { owner: string; name: string } {
   const [owner = "", name = ""] = repo.split("/");
+
   return { owner, name };
 }

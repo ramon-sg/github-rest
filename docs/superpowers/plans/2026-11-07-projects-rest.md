@@ -30,7 +30,7 @@
 
 1. **La misma issue en dos repos del proyecto:** `project set --issue 5` debe tomar el item del repo `-R`, no cualquier item con número 5. (Test en Task 6.)
 2. **Nombre de campo con otra capitalización:** `--field estimate` encuentra `Estimate` si es el único que coincide sin importar mayúsculas. Si hay más de uno, da error. (`fieldByName` se define en Task 3 y el test va en Task 6.)
-3. **Más de 100 items (abastio tiene 178):** `project items` lee todas las páginas por cursor y avisa si llega al tope. (Test en Task 4.)
+3. **Más de 100 items (un proyecto real tiene 178):** `project items` lee todas las páginas por cursor y avisa si llega al tope. (Test en Task 4.)
 4. **Valor no numérico o con coma decimal (`--value 1,5`) en un campo number:** sale con 2 y dice que use punto. No manda el PATCH. (Test en Task 6.)
 5. **Issue archivada en el proyecto:** no aparece en `GET items`, así que `set` hace POST. Se usa el `id` que devuelve el POST, sea un item nuevo o uno que ya existía, y nunca se vuelve a listar. (Test en Task 6. El comportamiento real se ve en el probe de Task 1.)
 

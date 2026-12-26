@@ -40,7 +40,8 @@ export class ProjectsBlockedError extends GitHubError {
  * there (claude.ai/code and scheduled tasks), and not on a regular machine.
  * @returns True in the cloud.
  */
-export const inClaudeCloud = (): boolean => process.env.CLAUDE_CODE_REMOTE === "true";
+export const inClaudeCloud = (): boolean =>
+  process.env.CLAUDE_CODE_REMOTE === "true";
 
 /**
  * Runs a Projects call only outside Claude's cloud. In the cloud it throws before calling
@@ -59,8 +60,10 @@ async function unlessBlocked<T>(call: () => Promise<T>): Promise<T> {
       error instanceof GitHubError &&
       error.status === 403 &&
       PROXY_BLOCK.test(error.message)
-    )
+    ) {
       throw new ProjectsBlockedError();
+    }
+
     throw error;
   }
 }
@@ -80,7 +83,7 @@ export interface ProjectField {
   id: number;
   name: string;
   type: string;
-  options?: { id: string; name: string }[];
+  options?: Array<{ id: string; name: string }>;
 }
 
 /**
@@ -110,6 +113,7 @@ async function pathOf(ref: ProjectRef): Promise<string> {
         ? "org"
         : "user";
   }
+
   return `${kind === "org" ? "orgs" : "users"}/${ref.owner}/projectsV2/${ref.number}`;
 }
 
@@ -122,8 +126,10 @@ async function pathOf(ref: ProjectRef): Promise<string> {
  */
 async function fieldsAt(path: string, what: string): Promise<ProjectField[]> {
   const res = await ghApi("GET", `${path}/fields?per_page=100`);
-  if (!res.ok || !Array.isArray(res.data))
+  if (!res.ok || !Array.isArray(res.data)) {
     throw failure(res, `could not read the fields of ${what}`);
+  }
+
   return (res.data as RestProjectField[]).map((raw) => ({
     id: raw.id,
     name: raw.name,
@@ -155,7 +161,9 @@ export const projectName = (ref: ProjectRef): string =>
  * @example await projectFields({ owner: "acme", number: 3 })
  */
 export function projectFields(ref: ProjectRef): Promise<ProjectField[]> {
-  return unlessBlocked(async () => fieldsAt(await pathOf(ref), projectName(ref)));
+  return unlessBlocked(async () =>
+    fieldsAt(await pathOf(ref), projectName(ref)),
+  );
 }
 
 /**
@@ -166,17 +174,22 @@ export function projectFields(ref: ProjectRef): Promise<ProjectField[]> {
  * @throws GitHubError (404) if no field matches, or if several match ignoring case.
  * @example fieldByName(fields, "estimate").name // "Estimate"
  */
-export function fieldByName(fields: ProjectField[], name: string): ProjectField {
+export function fieldByName(
+  fields: ProjectField[],
+  name: string,
+): ProjectField {
   const exact = fields.find((field) => field.name === name);
   if (exact !== undefined) return exact;
   const lower = name.toLowerCase();
   const loose = fields.filter((field) => field.name.toLowerCase() === lower);
-  if (loose.length === 1) return loose[0] as ProjectField;
-  if (loose.length > 1)
+  if (loose.length === 1) return loose[0];
+  if (loose.length > 1) {
     throw new GitHubError(
       `"${name}" matches several fields: ${loose.map((field) => field.name).join(", ")}`,
       404,
     );
+  }
+
   throw new GitHubError(`the project has no field "${name}"`, 404);
 }
 
@@ -209,10 +222,17 @@ function labelOf(value: unknown): string {
   for (const key of ["raw", "title", "full_name", "login", "name"]) {
     const v = o[key];
     if (typeof v === "string") return v;
-    if (typeof v === "object" && v !== null && typeof (v as { raw?: unknown }).raw === "string")
+    if (
+      typeof v === "object" &&
+      v !== null &&
+      typeof (v as { raw?: unknown }).raw === "string"
+    ) {
       return (v as { raw: string }).raw;
+    }
   }
+
   if (typeof o.number === "number") return `#${o.number}`;
+
   return JSON.stringify(value);
 }
 
@@ -226,8 +246,10 @@ function readValue(field: RestProjectFieldValue): FieldValue {
   const { value } = field;
   if (value === null || value === undefined) return null;
   if (typeof value === "number" || typeof value === "string") return value;
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
     return value.length === 0 ? null : value.map(labelOf).join(", ");
+  }
+
   return labelOf(value);
 }
 
@@ -243,6 +265,7 @@ function toItem(raw: RestProjectItem): ProjectItem {
   const content = raw.content ?? null;
   const values: Record<string, FieldValue> = {};
   for (const field of raw.fields ?? []) values[field.name] = readValue(field);
+
   return {
     id: raw.id,
     type: raw.content_type,
@@ -272,7 +295,9 @@ export function projectItems(
   ref: ProjectRef,
   opts: { fields?: string[] } = {},
 ): Promise<{ items: ProjectItem[]; truncated: boolean }> {
-  return unlessBlocked(async () => itemsAt(await pathOf(ref), ref, opts.fields));
+  return unlessBlocked(async () =>
+    itemsAt(await pathOf(ref), ref, opts.fields),
+  );
 }
 
 /**
@@ -296,12 +321,14 @@ async function itemsAt(
         ? fields.map((field) => field.id)
         : names.map((name) => fieldByName(fields, name).id);
   }
+
   const query = ids.map((id) => `fields[]=${id}`).join("&");
   const { items, truncated } = await ghGetCursor(
     query === "" ? `${path}/items` : `${path}/items?${query}`,
     MAX_ITEM_PAGES,
     `the items of ${projectName(ref)}`,
   );
+
   return { items: (items as RestProjectItem[]).map(toItem), truncated };
 }
 
@@ -325,6 +352,7 @@ async function findItem(
   issue: IssueRef,
 ): Promise<ProjectItem | undefined> {
   const { items } = await itemsAt(path, ref, []);
+
   return items.find(
     (item) =>
       item.number === issue.number &&
@@ -339,7 +367,7 @@ async function findItem(
  * @returns True if it already is.
  */
 const alreadyThere = (data: unknown): boolean =>
-  /already exists/i.test(String((data as { message?: unknown } | null)?.message ?? ""));
+  /already exists/i.test((data as { message?: string } | null)?.message ?? "");
 
 /**
  * Adds an issue to a project. If it is already there, it gives its item; GitHub answers 422
@@ -379,16 +407,21 @@ async function addAt(
     repo: name,
     number: issue.number,
   });
+
   const what = `issue ${issue.repo}#${issue.number}`;
   if (res.ok) return { id: (res.data as { id: number }).id, added: true };
-  if (!(res.status === 422 && alreadyThere(res.data)))
+  if (!(res.status === 422 && alreadyThere(res.data))) {
     throw failure(res, `could not add ${what} to ${projectName(ref)}`);
+  }
+
   const found = await findItem(path, ref, issue);
-  if (found === undefined)
+  if (found === undefined) {
     throw new GitHubError(
       `${what} is already in ${projectName(ref)} but not in its item list: it is archived (unarchive it first) or was added seconds ago (try again)`,
       422,
     );
+  }
+
   return { id: found.id, added: false };
 }
 
@@ -415,32 +448,41 @@ function toPatchValue(
   field: ProjectField,
   text: string,
 ): { send: number | string | null; shown: FieldValue } {
-  if (!WRITABLE.has(field.type))
+  if (!WRITABLE.has(field.type)) {
     throw new InvalidFieldValueError(
       `${field.name} is a ${field.type} field: only number, text, date and single_select can be set`,
     );
+  }
+
   if (text === "") return { send: null, shown: null };
   if (field.type === "number") {
     const n = Number(text.trim());
-    if (text.trim() === "" || !Number.isFinite(n))
+    if (text.trim() === "" || !Number.isFinite(n)) {
       throw new InvalidFieldValueError(
         text.includes(",")
           ? `${field.name} is a number: use a dot for decimals (${text.replace(",", ".")})`
           : `${field.name} is a number: ${text} is not one`,
       );
+    }
+
     return { send: n, shown: n };
   }
+
   if (field.type === "single_select") {
     const options = field.options ?? [];
     const option =
       options.find((o) => o.name === text) ??
       options.find((o) => o.name.toLowerCase() === text.toLowerCase());
-    if (option === undefined)
+
+    if (option === undefined) {
       throw new InvalidFieldValueError(
         `${field.name} has no option "${text}": ${options.map((o) => o.name).join(", ")}`,
       );
+    }
+
     return { send: option.id, shown: option.name };
   }
+
   return { send: text, shown: text };
 }
 
@@ -481,19 +523,29 @@ async function setAt(
   change: FieldChange,
 ): Promise<{ item: number; added: boolean; field: string; value: FieldValue }> {
   const path = await pathOf(ref);
-  const field = fieldByName(await fieldsAt(path, projectName(ref)), change.field);
+  const field = fieldByName(
+    await fieldsAt(path, projectName(ref)),
+    change.field,
+  );
+
   const { send, shown } = toPatchValue(field, change.value);
   const issue = { repo: change.repo, number: change.number };
   const found = await findItem(path, ref, issue);
   const { id, added } =
-    found === undefined ? await addAt(path, ref, issue) : { id: found.id, added: false };
+    found === undefined
+      ? await addAt(path, ref, issue)
+      : { id: found.id, added: false };
+
   const res = await ghApi("PATCH", `${path}/items/${id}`, {
     fields: [{ id: field.id, value: send }],
   });
-  if (!res.ok)
+
+  if (!res.ok) {
     throw failure(
       res,
       `could not set ${field.name} of issue ${change.repo}#${change.number}`,
     );
+  }
+
   return { item: id, added, field: field.name, value: shown };
 }

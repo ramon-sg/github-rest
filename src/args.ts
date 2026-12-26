@@ -94,17 +94,20 @@ export function joinOptionValues(argv: string[]): string[] {
     byToken.set(`--${name}`, name);
     if ("short" in spec) byToken.set(`-${spec.short}`, name);
   }
+
   const out: string[] = [];
   for (let i = 0; i < argv.length; i++) {
-    const token = argv[i] as string;
+    const token = argv[i];
     if (token === "--") {
       out.push(...argv.slice(i));
       break;
     }
+
     const name = byToken.get(token);
     if (name === undefined || i + 1 >= argv.length) out.push(token);
-    else out.push(`--${name}=${argv[++i] as string}`);
+    else out.push(`--${name}=${argv[++i]}`);
   }
+
   return out;
 }
 
@@ -122,7 +125,8 @@ export function parse(argv: string[]): { flags: Flags; args: string[] } {
       allowPositionals: true,
       strict: true,
     });
-    return { flags: values as Flags, args: positionals };
+
+    return { flags: values, args: positionals };
   } catch (error) {
     throw new UsageError(
       error instanceof Error ? error.message : String(error),
@@ -137,8 +141,10 @@ export function parse(argv: string[]): { flags: Flags; args: string[] } {
  * @throws UsageError if it is not a number.
  */
 export function issueNumber(text: string | undefined): number {
-  if (text === undefined || !NUMBER.test(text))
+  if (text === undefined || !NUMBER.test(text)) {
     throw new UsageError(`invalid number: ${text ?? "(missing)"}`);
+  }
+
   return Number(text);
 }
 
@@ -163,21 +169,28 @@ export function listOf(values: string[] | undefined): string[] {
  * @throws UsageError if `-R` or `GH_REPO` is malformed; GitHubError if there is no repo.
  */
 export function repoOf(flags: Flags): string {
-  if (flags.repo !== undefined && !REPO_FLAG.test(flags.repo))
+  if (flags.repo !== undefined && !REPO_FLAG.test(flags.repo)) {
     throw new UsageError(`-R expects owner/repo: ${flags.repo}`);
+  }
+
   let repo: string | null;
   try {
     repo = resolveRepo(flags.repo);
   } catch (error) {
-    if (error instanceof InvalidRepoEnvError)
+    if (error instanceof InvalidRepoEnvError) {
       throw new UsageError(error.message);
+    }
+
     throw error;
   }
-  if (repo === null)
+
+  if (repo === null) {
     throw new GitHubError(
       "can't tell which repo this is: run inside a checkout whose origin is on GitHub, pass -R owner/repo or set GH_REPO.",
       0,
     );
+  }
+
   return repo;
 }
 
@@ -187,8 +200,10 @@ export function repoOf(flags: Flags): string {
  * @param warnings - Warnings.
  */
 export function emit(value: unknown, warnings: string[] = []): void {
-  for (const warning of warnings)
+  for (const warning of warnings) {
     process.stderr.write(`github-rest: ${warning}\n`);
+  }
+
   process.stdout.write(`${JSON.stringify(value)}\n`);
 }
 
@@ -199,6 +214,7 @@ export function emit(value: unknown, warnings: string[] = []): void {
  */
 export function bodyOf(flags: Flags): string | undefined {
   if (flags.body !== undefined) return flags.body;
+
   return flags["body-file"] === undefined
     ? undefined
     : readFileSync(flags["body-file"], "utf8");

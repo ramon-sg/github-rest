@@ -20,12 +20,7 @@ import {
   prView,
   updatePr,
 } from "./pulls.js";
-import {
-  prChecks,
-  prComments,
-  prReviews,
-  replyToComment,
-} from "./reviews.js";
+import { prChecks, prComments, prReviews, replyToComment } from "./reviews.js";
 
 /** Warning when a list hit its page ceiling. */
 const TRUNCATED = "the list was cut short: GitHub has more than was read.";
@@ -48,6 +43,7 @@ async function prCreate(flags: Flags): Promise<void> {
       "pr create needs --head, --base, --title and --body or --body-file.",
     );
   }
+
   const created = await createPr(repoOf(flags), {
     head,
     base,
@@ -55,6 +51,7 @@ async function prCreate(flags: Flags): Promise<void> {
     body,
     draft: flags.draft ?? false,
   });
+
   process.stdout.write(`${created.url}\n`);
 }
 
@@ -67,8 +64,10 @@ async function prCreate(flags: Flags): Promise<void> {
 async function prViewCommand(flags: Flags, n: number): Promise<void> {
   const repo = repoOf(flags);
   const pr = await getPr(repo, n);
-  if (pr === null)
+  if (pr === null) {
     throw new GitHubError(`PR #${n} does not exist in ${repo}.`, 404);
+  }
+
   emit(prView(pr));
 }
 
@@ -80,8 +79,12 @@ async function prViewCommand(flags: Flags, n: number): Promise<void> {
  */
 async function prEdit(flags: Flags, n: number): Promise<void> {
   const body = bodyOf(flags);
-  if (flags.title === undefined && body === undefined && !flags.reopen)
-    throw new UsageError("pr edit needs --title, --body, --body-file or --reopen.");
+  if (flags.title === undefined && body === undefined && !flags.reopen) {
+    throw new UsageError(
+      "pr edit needs --title, --body, --body-file or --reopen.",
+    );
+  }
+
   await updatePr(repoOf(flags), n, {
     ...(flags.title === undefined ? {} : { title: flags.title }),
     ...(body === undefined ? {} : { body }),
@@ -103,8 +106,10 @@ async function prReply(
 ): Promise<void> {
   const id = issueNumber(commentId);
   const body = bodyOf(flags);
-  if (body === undefined)
+  if (body === undefined) {
     throw new UsageError("pr reply needs --body or --body-file.");
+  }
+
   emit(await replyToComment(repoOf(flags), n, id, body));
 }
 
@@ -116,31 +121,35 @@ async function prReply(
  * @returns True if it handled the subcommand.
  * @throws GitHubError.
  */
-async function prLists(
-  flags: Flags,
-  sub: string,
-  n: number,
-): Promise<boolean> {
+async function prLists(flags: Flags, sub: string, n: number): Promise<boolean> {
   if (sub === "checks") {
     const { truncated, ...checks } = await prChecks(repoOf(flags), n);
     emit(checks, truncated ? [TRUNCATED] : []);
+
     return true;
   }
+
   if (sub === "reviews") {
     const { reviews, truncated } = await prReviews(repoOf(flags), n);
     emit(reviews, truncated ? [TRUNCATED] : []);
+
     return true;
   }
+
   if (sub === "comments") {
     const { threads, truncated } = await prComments(repoOf(flags), n);
     emit(threads, truncated ? [TRUNCATED] : []);
+
     return true;
   }
+
   if (sub === "commits") {
     const { commits, truncated } = await prCommits(repoOf(flags), n);
     emit(commits, truncated ? [TRUNCATED] : []);
+
     return true;
   }
+
   return false;
 }
 
@@ -158,15 +167,23 @@ export async function prCommand(flags: Flags, args: string[]): Promise<void> {
   if (sub === "create") return prCreate(flags);
   if (sub === "find" && target !== undefined) {
     const pr = await findPr(repoOf(flags), target);
-    return emit(pr === null ? null : prView(pr));
+
+    emit(pr === null ? null : prView(pr));
+
+    return;
   }
-  if (sub === "reply" && extra.length === 1)
+
+  if (sub === "reply" && extra.length === 1) {
     return prReply(flags, issueNumber(target), extra[0]);
+  }
+
   // WHY: view and edit ignored extra arguments before 0.2.0; they still do.
   if (sub === "view") return prViewCommand(flags, issueNumber(target));
   if (sub === "edit") return prEdit(flags, issueNumber(target));
-  if (sub !== undefined && LISTS.has(sub) && extra.length === 0)
+  if (sub !== undefined && LISTS.has(sub) && extra.length === 0) {
     if (await prLists(flags, sub, issueNumber(target))) return;
+  }
+
   throw new UsageError(
     "pr usage: find <branch> | view <n> | create … | edit <n> … | checks <n> | reviews <n> | comments <n> | commits <n> | reply <n> <comment-id> …",
   );

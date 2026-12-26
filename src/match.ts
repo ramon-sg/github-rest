@@ -88,9 +88,13 @@ const PHRASE_ALL = new RegExp(phraseSource(WORK_WORDS, NUMBER), "gi");
  * @returns The issue numbers, without repeats and in ascending order.
  * @example prIssues("feat/19-x", "Closes #19\nCloses #6") // [6, 19]
  */
-export const prIssues = (branch: string, body: string | null | undefined): number[] => {
+export const prIssues = (
+  branch: string,
+  body: string | null | undefined,
+): number[] => {
   const found = new Set<number>();
   for (const m of branch.matchAll(BRANCH_ALL)) found.add(Number(m[1]));
   for (const m of (body ?? "").matchAll(PHRASE_ALL)) found.add(Number(m[1]));
+
   return [...found].sort((a, b) => a - b);
 };

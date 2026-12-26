@@ -89,11 +89,13 @@ function splitHead(text: string): {
   const headers: Record<string, string> = {};
   for (const line of head.split(/\r?\n/).slice(1)) {
     const colon = line.indexOf(":");
-    if (colon > 0)
+    if (colon > 0) {
       headers[line.slice(0, colon).trim().toLowerCase()] = line
         .slice(colon + 1)
         .trim();
+    }
   }
+
   return { status: Number(match[1]), headers, body };
 }
 
@@ -116,6 +118,7 @@ export function ghApi(
   const args = ["api", "--method", method, path];
   if (opts.include) args.push("-i");
   if (body !== undefined) args.push("--input", "-");
+
   return new Promise((resolve) => {
     const child = spawn("gh", args, { stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
@@ -143,14 +146,18 @@ export function ghApi(
       const split = opts.include ? splitHead(out) : null;
       const data = parseJson(split === null ? out : split.body);
       const extra = split === null ? {} : { headers: split.headers };
-      if (code === 0)
-        return resolve({
+      if (code === 0) {
+        resolve({
           ok: true,
           status: split?.status || 200,
           data,
           stderr: err,
           ...extra,
         });
+
+        return;
+      }
+
       const match = HTTP_STATUS.exec(err);
       resolve({
         ok: false,
@@ -161,7 +168,7 @@ export function ghApi(
       });
     });
     // WHY: if gh does not exist, writing to its stdin raises EPIPE; the 'error' handler above already resolves.
-    child.stdin.on("error", () => undefined);
+    child.stdin.on("error", () => {});
     child.stdin.end(body === undefined ? "" : JSON.stringify(body));
   });
 }
@@ -175,6 +182,7 @@ export function ghApi(
  */
 export function failure(res: GhResult, what: string): GitHubError {
   const detail = res.stderr.trim().split("\n")[0] || "no detail";
+
   return new GitHubError(`${what}: ${detail}`, res.status);
 }
 
@@ -204,17 +212,22 @@ export async function ghGetAll(
       "GET",
       `${path}${sep}per_page=${PAGE_SIZE}&page=${page}`,
     );
+
     const list =
       key === undefined
         ? res.data
         : (res.data as Record<string, unknown> | null)?.[key];
+
     if (!res.ok || !Array.isArray(list)) {
       if (page === 1) throw failure(res, `could not read ${what}`);
+
       return { items, truncated: true };
     }
+
     items.push(...list);
     if (list.length < PAGE_SIZE) return { items, truncated: false };
   }
+
   return { items, truncated: true };
 }
 
@@ -245,12 +258,15 @@ export async function ghGetCursor(
     const res = await ghApi("GET", url, undefined, { include: true });
     if (!res.ok || !Array.isArray(res.data)) {
       if (page === 1) throw failure(res, `could not read ${what}`);
+
       return { items, truncated: true };
     }
+
     items.push(...res.data);
     const next = NEXT_AFTER.exec(res.headers?.link ?? "");
     if (next === null) return { items, truncated: false };
-    url = `${first}&after=${encodeURIComponent(decodeURIComponent(next[1] as string))}`;
+    url = `${first}&after=${encodeURIComponent(decodeURIComponent(next[1]))}`;
   }
+
   return { items, truncated: true };
 }

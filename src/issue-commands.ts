@@ -43,16 +43,19 @@ const TRUNCATED = "the list was cut short: GitHub has more than was read.";
  */
 async function issueCreate(flags: Flags): Promise<void> {
   const body = bodyOf(flags);
-  if (flags.title === undefined || body === undefined)
+  if (flags.title === undefined || body === undefined) {
     throw new UsageError(
       "issue create needs --title and --body or --body-file.",
     );
+  }
+
   const { warnings, ...created } = await createIssue(repoOf(flags), {
     title: flags.title,
     body,
     labels: listOf(flags.label),
     assignees: listOf(flags.assignee),
   });
+
   emit(created, warnings);
 }
 
@@ -63,8 +66,10 @@ async function issueCreate(flags: Flags): Promise<void> {
  * @throws UsageError if it asks for nothing or to close and reopen at once.
  */
 function issueChange(flags: Flags): IssueChange {
-  if (flags.close && flags.reopen)
+  if (flags.close && flags.reopen) {
     throw new UsageError("use --close or --reopen, not both.");
+  }
+
   const body = bodyOf(flags);
   const addLabels = listOf(flags["add-label"]);
   const removeLabels = listOf(flags["remove-label"]);
@@ -76,10 +81,13 @@ function issueChange(flags: Flags): IssueChange {
     ...(addLabels.length === 0 ? {} : { addLabels }),
     ...(removeLabels.length === 0 ? {} : { removeLabels }),
   };
-  if (Object.keys(change).length === 0)
+
+  if (Object.keys(change).length === 0) {
     throw new UsageError(
       "issue edit needs --title, --body, --body-file, --add-label, --remove-label, --close or --reopen.",
     );
+  }
+
   return change;
 }
 
@@ -90,11 +98,16 @@ function issueChange(flags: Flags): IssueChange {
  * @throws UsageError if `--state` or `--limit` is invalid.
  */
 function issueFilter(flags: Flags): IssueFilter {
-  if (flags.state !== undefined && !LIST_STATES.has(flags.state))
+  if (flags.state !== undefined && !LIST_STATES.has(flags.state)) {
     throw new UsageError(`--state expects open, closed or all: ${flags.state}`);
-  if (flags.limit !== undefined && !POSITIVE.test(flags.limit))
+  }
+
+  if (flags.limit !== undefined && !POSITIVE.test(flags.limit)) {
     throw new UsageError(`--limit expects a positive number: ${flags.limit}`);
+  }
+
   const labels = listOf(flags.label);
+
   return {
     ...(flags.state === undefined
       ? {}
@@ -116,8 +129,10 @@ function issueFilter(flags: Flags): IssueFilter {
 async function issueView(flags: Flags, n: number): Promise<void> {
   const repo = repoOf(flags);
   const found = await viewIssue(repo, n);
-  if (found === null)
+  if (found === null) {
     throw new GitHubError(`issue #${n} does not exist in ${repo}.`, 404);
+  }
+
   emit(found);
 }
 
@@ -137,32 +152,44 @@ async function issueByNumber(
   const [number, ...logins] = rest;
   if (sub === "view" && logins.length === 0) {
     await issueView(flags, issueNumber(number));
+
     return true;
   }
+
   if (sub === "assign" && logins.length > 0) {
     await assign(repoOf(flags), issueNumber(number), logins);
+
     return true;
   }
+
   if (logins.length > 0) return false;
   if (sub === "edit") {
     const n = issueNumber(number);
     await editIssue(repoOf(flags), n, issueChange(flags));
+
     return true;
   }
+
   if (sub === "comments") {
     const n = issueNumber(number);
     const { comments, truncated } = await issueComments(repoOf(flags), n);
     emit(comments, truncated ? [TRUNCATED] : []);
+
     return true;
   }
+
   if (sub === "comment") {
     const n = issueNumber(number);
     const body = bodyOf(flags);
-    if (body === undefined)
+    if (body === undefined) {
       throw new UsageError("issue comment needs --body or --body-file.");
+    }
+
     emit(await addComment(repoOf(flags), n, body));
+
     return true;
   }
+
   return false;
 }
 
@@ -183,8 +210,12 @@ export async function issueCommand(
       repoOf(flags),
       issueFilter(flags),
     );
-    return emit(issues, truncated ? [TRUNCATED] : []);
+
+    emit(issues, truncated ? [TRUNCATED] : []);
+
+    return;
   }
+
   if (await issueByNumber(flags, sub, rest)) return;
   throw new UsageError(
     "issue usage: view <n> | assign <n> <login...> | create … | edit <n> … | list … | comments <n> | comment <n> …",
@@ -198,8 +229,10 @@ export async function issueCommand(
  * @throws UsageError or GitHubError.
  */
 async function labelCreate(flags: Flags, name: string): Promise<void> {
-  if (flags.color !== undefined && !COLOR.test(flags.color))
+  if (flags.color !== undefined && !COLOR.test(flags.color)) {
     throw new UsageError(`--color expects six hex digits: ${flags.color}`);
+  }
+
   const { created } = await createLabel(repoOf(flags), {
     name,
     ...(flags.color === undefined
@@ -210,6 +243,7 @@ async function labelCreate(flags: Flags, name: string): Promise<void> {
       : { description: flags.description }),
     force: flags.force ?? false,
   });
+
   emit({ name, created });
 }
 
@@ -226,10 +260,16 @@ export async function labelCommand(
   const [sub, name, ...extra] = args;
   if (sub === "list" && name === undefined) {
     const { labels, truncated } = await listLabels(repoOf(flags));
-    return emit(labels, truncated ? [TRUNCATED] : []);
+
+    emit(labels, truncated ? [TRUNCATED] : []);
+
+    return;
   }
-  if (sub === "create" && name !== undefined && extra.length === 0)
+
+  if (sub === "create" && name !== undefined && extra.length === 0) {
     return labelCreate(flags, name);
+  }
+
   throw new UsageError(
     "label usage: list | create <name> [--color <hex>] [--description <d>] [--force]",
   );

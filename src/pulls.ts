@@ -34,6 +34,7 @@ export const PRS_PER_BRANCH = 20;
  */
 export function toPr(raw: RestPull): Pr {
   const merged = raw.merged_at !== null;
+
   return {
     number: raw.number,
     state: merged ? "MERGED" : raw.state === "open" ? "OPEN" : "CLOSED",
@@ -78,6 +79,7 @@ export async function getPr(repo: string, n: number): Promise<Pr | null> {
   const res = await ghApi("GET", `repos/${repo}/pulls/${n}`);
   if (res.status === 404) return null;
   if (!res.ok) throw failure(res, `could not read PR #${n}`);
+
   return toPr(res.data as RestPull);
 }
 
@@ -98,8 +100,11 @@ export async function findPrs(
     "GET",
     `repos/${repo}/pulls?head=${head}&state=all&per_page=${PRS_PER_BRANCH}`,
   );
-  if (!res.ok || !Array.isArray(res.data))
+
+  if (!res.ok || !Array.isArray(res.data)) {
     throw failure(res, `could not search the PRs of ${branch}`);
+  }
+
   return {
     prs: (res.data as RestPull[]).map(toPr),
     truncated: res.data.length >= PRS_PER_BRANCH,
@@ -146,8 +151,10 @@ export async function createPr(
     body: pr.body,
     draft: pr.draft ?? false,
   });
+
   if (!res.ok) throw failure(res, `could not open the PR for ${pr.head}`);
   const raw = res.data as RestPull;
+
   return { number: raw.number, url: raw.html_url };
 }
 
@@ -204,6 +211,7 @@ export async function prCommits(
     MAX_COMMIT_PAGES,
     `the commits of PR #${n}`,
   );
+
   return {
     commits: (items as RestPrCommit[]).map((raw) => ({
       sha: raw.sha,

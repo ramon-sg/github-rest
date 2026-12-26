@@ -12,8 +12,8 @@ export interface IssueView {
   state: "OPEN" | "CLOSED";
   body: string;
   url: string;
-  labels: { name: string }[];
-  assignees: { login: string }[];
+  labels: Array<{ name: string }>;
+  assignees: Array<{ login: string }>;
 }
 
 /**
@@ -32,6 +32,7 @@ export async function fetchIssue(
   if (res.status === 404) return null;
   if (!res.ok) throw failure(res, `could not read issue #${n}`);
   const raw = res.data as RestIssue;
+
   return raw.pull_request === undefined ? raw : null;
 }
 
@@ -48,6 +49,7 @@ export async function viewIssue(
   n: number,
 ): Promise<IssueView | null> {
   const raw = await fetchIssue(repo, n);
+
   return raw === null ? null : toIssueView(raw);
 }
 
@@ -79,8 +81,10 @@ export function toIssueView(raw: RestIssue): IssueView {
 export async function currentLogin(): Promise<string> {
   const res = await ghApi("GET", "user");
   const login = (res.data as { login?: unknown } | null)?.login;
-  if (!res.ok || typeof login !== "string")
+  if (!res.ok || typeof login !== "string") {
     throw failure(res, "can't tell who you are on GitHub (needed for @me)");
+  }
+
   return login;
 }
 
@@ -102,13 +106,15 @@ export async function assign(
   const res = await ghApi("POST", `repos/${repo}/issues/${n}/assignees`, {
     assignees,
   });
+
   if (!res.ok) throw failure(res, `could not assign issue #${n}`);
   const missing = ignoredLogins(res.data as RestIssue | null, assignees);
-  if (missing.length > 0)
+  if (missing.length > 0) {
     throw new GitHubError(
       `could not assign ${missing.join(", ")} to issue #${n} (GitHub ignored it)`,
       res.status,
     );
+  }
 }
 
 /**
@@ -120,6 +126,7 @@ export async function assign(
 async function resolveLogins(logins: string[]): Promise<string[]> {
   if (!logins.includes("@me")) return logins;
   const me = await currentLogin();
+
   return logins.map((login) => (login === "@me" ? me : login));
 }
 
@@ -134,6 +141,7 @@ function ignoredLogins(raw: RestIssue | null, wanted: string[]): string[] {
   const got = new Set(
     (raw?.assignees ?? []).map(({ login }) => login.toLowerCase()),
   );
+
   return wanted.filter((login) => !got.has(login.toLowerCase()));
 }
 
@@ -166,6 +174,7 @@ export async function createIssue(
     labels: issue.labels ?? [],
     assignees,
   });
+
   if (!res.ok) throw failure(res, "could not create the issue");
   const raw = res.data as RestIssue;
   const missing = ignoredLogins(raw, assignees);
@@ -183,6 +192,7 @@ export async function createIssue(
           `GitHub did not add ${unlabeled.join(", ")} to issue #${raw.number}.`,
         ]),
   ];
+
   return { number: raw.number, url: raw.html_url, warnings };
 }
 
@@ -217,23 +227,29 @@ export async function editIssue(
     const res = await ghApi("PATCH", `repos/${repo}/issues/${n}`, fields);
     if (!res.ok) throw failure(res, `could not edit issue #${n}`);
   }
+
   if (addLabels.length > 0) {
     const res = await ghApi("POST", `repos/${repo}/issues/${n}/labels`, {
       labels: addLabels,
     });
+
     if (!res.ok) throw failure(res, `could not add labels to issue #${n}`);
   }
+
   for (const label of removeLabels) {
     const res = await ghApi(
       "DELETE",
       `repos/${repo}/issues/${n}/labels/${encodeURIComponent(label)}`,
     );
+
     const absent =
       res.status === 404 &&
       (res.data as { message?: unknown } | null)?.message ===
         LABEL_NOT_ON_ISSUE;
-    if (!res.ok && !absent)
+
+    if (!res.ok && !absent) {
       throw failure(res, `could not remove ${label} from issue #${n}`);
+    }
   }
 }
 
@@ -269,31 +285,41 @@ export async function listIssues(
 ): Promise<{ issues: IssueView[]; truncated: boolean }> {
   const limit = filter.limit ?? DEFAULT_ISSUE_LIMIT;
   const query = new URLSearchParams({ state: filter.state ?? "open" });
-  if (filter.labels !== undefined && filter.labels.length > 0)
+  if (filter.labels !== undefined && filter.labels.length > 0) {
     query.set("labels", filter.labels.join(","));
+  }
+
   const issues: IssueView[] = [];
   for (let page = 1; page <= MAX_ISSUE_PAGES; page += 1) {
     const res = await ghApi(
       "GET",
       `repos/${repo}/issues?${query}&per_page=${PAGE_SIZE}&page=${page}`,
     );
+
     if (!res.ok || !Array.isArray(res.data)) {
-      if (page === 1)
+      if (page === 1) {
         throw failure(res, `could not list the issues of ${repo}`);
+      }
+
       return { issues, truncated: true };
     }
+
     for (const raw of res.data as RestIssue[]) {
       if (raw.pull_request !== undefined) continue;
       if (
         filter.missingHeading !== undefined &&
         (raw.body ?? "").includes(filter.missingHeading)
-      )
+      ) {
         continue;
+      }
+
       issues.push(toIssueView(raw));
       if (issues.length >= limit) return { issues, truncated: false };
     }
+
     if (res.data.length < PAGE_SIZE) return { issues, truncated: false };
   }
+
   return { issues, truncated: true };
 }
 
@@ -343,6 +369,7 @@ export async function issueComments(
     MAX_COMMENT_PAGES,
     `the comments of #${n}`,
   );
+
   return { comments: (items as RestComment[]).map(toComment), truncated };
 }
 
@@ -363,7 +390,9 @@ export async function addComment(
   const res = await ghApi("POST", `repos/${repo}/issues/${n}/comments`, {
     body,
   });
+
   if (!res.ok) throw failure(res, `could not comment on #${n}`);
   const raw = res.data as RestComment;
+
   return { id: raw.id, url: raw.html_url };
 }

@@ -56,6 +56,7 @@ const STATUS_BUCKET: Record<string, CheckBucket> = {
 function fromCheckRun(raw: RestCheckRun): Check {
   const finished = raw.status === "completed" && raw.conclusion !== null;
   const state = finished ? (raw.conclusion as string) : raw.status;
+
   return {
     name: raw.name,
     state: state.toUpperCase(),
@@ -94,20 +95,24 @@ export async function prChecks(
   n: number,
 ): Promise<{ sha: string; checks: Check[]; truncated: boolean }> {
   const pr = await getPr(repo, n);
-  if (pr === null)
+  if (pr === null) {
     throw new GitHubError(`PR #${n} does not exist in ${repo}.`, 404);
+  }
+
   const runs = await ghGetAll(
     `repos/${repo}/commits/${pr.head}/check-runs`,
     MAX_PAGES,
     `the check runs of PR #${n}`,
     "check_runs",
   );
+
   const statuses = await ghGetAll(
     `repos/${repo}/commits/${pr.head}/status`,
     MAX_PAGES,
     `the statuses of PR #${n}`,
     "statuses",
   );
+
   return {
     sha: pr.head,
     checks: [
@@ -145,6 +150,7 @@ export async function prReviews(
     MAX_PAGES,
     `the reviews of PR #${n}`,
   );
+
   return {
     reviews: (items as RestReview[]).map((raw) => ({
       id: raw.id,
@@ -186,6 +192,7 @@ export async function prComments(
     MAX_PAGES,
     `the review comments of PR #${n}`,
   );
+
   const raws = items as RestReviewComment[];
   const ids = new Set(raws.map((raw) => raw.id));
   const threads = new Map<number, Thread>();
@@ -201,11 +208,13 @@ export async function prComments(
       replies: [],
     });
   }
+
   for (const raw of raws) {
     const root = raw.in_reply_to_id;
     if (root == null) continue;
     threads.get(root)?.replies.push(toComment(raw));
   }
+
   return { threads: [...threads.values()], truncated };
 }
 
@@ -234,7 +243,9 @@ export async function replyToComment(
     `repos/${repo}/pulls/${n}/comments/${root}/replies`,
     { body },
   );
+
   if (!res.ok) throw failure(res, `could not reply to comment ${commentId}`);
   const raw = res.data as RestReviewComment;
+
   return { id: raw.id, url: raw.html_url };
 }

@@ -29,6 +29,7 @@ export async function listLabels(
     MAX_LABEL_PAGES,
     `the labels of ${repo}`,
   );
+
   return {
     labels: (items as RestLabel[]).map((raw) => ({
       name: raw.name,
@@ -53,7 +54,9 @@ export interface NewLabel {
  * @returns True if it already exists.
  */
 function alreadyExists(data: unknown): boolean {
-  const errors = (data as { errors?: { code?: unknown }[] } | null)?.errors;
+  const errors = (data as { errors?: Array<{ code?: unknown }> } | null)
+    ?.errors;
+
   return (
     Array.isArray(errors) &&
     errors.some((error) => error.code === "already_exists")
@@ -80,24 +83,33 @@ export async function createLabel(
       ? {}
       : { description: label.description }),
   };
+
   const res = await ghApi("POST", `repos/${repo}/labels`, {
     name: label.name,
     ...fields,
   });
+
   if (res.ok) return { created: true };
-  if (!(res.status === 422 && alreadyExists(res.data)))
+  if (!(res.status === 422 && alreadyExists(res.data))) {
     throw failure(res, `could not create the label ${label.name}`);
-  if (!label.force)
+  }
+
+  if (!label.force) {
     throw failure(
       res,
       `the label ${label.name} already exists (add --force to update it)`,
     );
+  }
+
   const update = await ghApi(
     "PATCH",
     `repos/${repo}/labels/${encodeURIComponent(label.name)}`,
     fields,
   );
-  if (!update.ok)
+
+  if (!update.ok) {
     throw failure(update, `could not update the label ${label.name}`);
+  }
+
   return { created: false };
 }

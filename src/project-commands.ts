@@ -31,10 +31,12 @@ async function projectSet(flags: Flags, ref: ProjectRef): Promise<void> {
     field === undefined ||
     flags.field?.length !== 1 ||
     flags.value === undefined
-  )
+  ) {
     throw new UsageError(
       "project set needs --issue <n>, one --field <name> and --value <v>.",
     );
+  }
+
   const number = issueNumber(flags.issue);
   try {
     emit(
@@ -46,8 +48,10 @@ async function projectSet(flags: Flags, ref: ProjectRef): Promise<void> {
       }),
     );
   } catch (error) {
-    if (error instanceof InvalidFieldValueError)
+    if (error instanceof InvalidFieldValueError) {
       throw new UsageError(error.message);
+    }
+
     throw error;
   }
 }
@@ -63,23 +67,40 @@ export async function projectCommand(
   args: string[],
 ): Promise<void> {
   const [sub, owner, n, ...extra] = args;
-  if (owner === undefined || extra.length > 0)
+  if (owner === undefined || extra.length > 0) {
     throw new UsageError(PROJECT_USAGE);
+  }
+
   const ref: ProjectRef = { owner, number: issueNumber(n) };
-  if (sub === "fields") return emit(await projectFields(ref));
+  if (sub === "fields") {
+    emit(await projectFields(ref));
+
+    return;
+  }
+
   if (sub === "items") {
     const { items, truncated } = await projectItems(
       ref,
       flags.field === undefined ? {} : { fields: flags.field },
     );
-    return emit(items, truncated ? [TRUNCATED] : []);
+
+    emit(items, truncated ? [TRUNCATED] : []);
+
+    return;
   }
+
   if (sub === "add") {
-    if (flags.issue === undefined)
+    if (flags.issue === undefined) {
       throw new UsageError("project add needs --issue <n>.");
+    }
+
     const number = issueNumber(flags.issue);
-    return emit(await addProjectItem(ref, { repo: repoOf(flags), number }));
+
+    emit(await addProjectItem(ref, { repo: repoOf(flags), number }));
+
+    return;
   }
+
   if (sub === "set") return projectSet(flags, ref);
   throw new UsageError(PROJECT_USAGE);
 }

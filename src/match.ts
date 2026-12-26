@@ -95,5 +95,6 @@ export const prIssues = (
   const found = new Set<number>();
   for (const m of branch.matchAll(BRANCH_ALL)) found.add(Number(m[1]));
   for (const m of (body ?? "").matchAll(PHRASE_ALL)) found.add(Number(m[1]));
+
   return [...found].sort((a, b) => a - b);
 };

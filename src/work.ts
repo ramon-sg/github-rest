@@ -45,7 +45,7 @@ export interface IssueWork {
   state: "OPEN" | "CLOSED";
   assignees: string[];
   work: { prs: WorkPr[]; branches: WorkBranch[] };
-  mentions: { number: number; state: PrState; branch: string }[];
+  mentions: Array<{ number: number; state: PrState; branch: string }>;
   local: Local;
 }
 
@@ -111,21 +111,26 @@ async function timelinePrs(
   warnings: string[],
 ): Promise<Pr[]> {
   const timeline = await reading;
-  if (timeline.truncated)
+  if (timeline.truncated) {
     warnings.push(`issue #${n}: could not fetch all the mentions.`);
+  }
+
   const suffix = `/repos/${repo}`.toLowerCase();
   const numbers = (timeline.items as RestTimelineEvent[]).flatMap((event) => {
     const source = event.source?.issue;
     const own = source?.repository_url?.toLowerCase().endsWith(suffix) ?? false;
+
     return event.event === "cross-referenced" &&
       source?.pull_request !== undefined &&
       own
       ? [source.number]
       : [];
   });
+
   const prs = await Promise.all(
     [...new Set(numbers)].map((number) => getPr(repo, number)),
   );
+
   return prs.filter(
     (pr): pr is Pr => pr !== null && sameRepo(pr.baseRepo, repo),
   );
@@ -146,11 +151,13 @@ async function branchPrs(
 ): Promise<Pr[]> {
   const found = await Promise.all(refs.map((ref) => findPrs(repo, ref)));
   found.forEach(({ truncated }, k) => {
-    if (truncated)
+    if (truncated) {
       warnings.push(
         `branch ${refs[k]} has more than 20 PRs: only looking at the first ones.`,
       );
+    }
   });
+
   return found.flatMap(({ prs }) => prs);
 }
 
@@ -173,15 +180,18 @@ function assemble(
   const work = uniqueByNumber([...found.byRef, ...found.byTimeline]).filter(
     (pr) => re.test(pr.branch) || refsIssue(pr.body, n),
   );
+
   const workNumbers = new Set(work.map((pr) => pr.number));
   const merged = new Set(
     work
       .filter((pr) => pr.state === "MERGED" && !pr.fork)
       .map((pr) => pr.branch),
   );
+
   const open = new Set(
     work.filter((pr) => pr.state === "OPEN").map((pr) => pr.branch),
   );
+
   const names = [
     ...new Set([
       ...refs,
@@ -189,6 +199,7 @@ function assemble(
       ...here.branches,
     ]),
   ].sort();
+
   return {
     number: n,
     state: issue.state === "open" ? "OPEN" : "CLOSED",
@@ -226,11 +237,12 @@ function assemble(
 async function issueEntry(ctx: Context, n: number): Promise<IssueEntry> {
   const timeline = readTimeline(ctx.repo, n);
   // WHY: if the issue does not exist its timeline fails too, and nobody awaits it.
-  timeline.catch(() => undefined);
+  timeline.catch(() => {});
   const [branches, issue] = await Promise.all([
     ctx.branches,
     fetchIssue(ctx.repo, n),
   ]);
+
   if (issue === null) return { number: n, error: "NOT_FOUND" };
   const re = issueBranchRe(n);
   const refs = branches.filter((name) => re.test(name));
@@ -238,6 +250,7 @@ async function issueEntry(ctx: Context, n: number): Promise<IssueEntry> {
     branchPrs(ctx.repo, refs, ctx.warnings),
     timelinePrs(ctx.repo, n, timeline, ctx.warnings),
   ]);
+
   return assemble(
     issue,
     refs,
@@ -262,11 +275,14 @@ async function branchNames(
     MAX_BRANCH_PAGES,
     `the branches of ${repo}`,
   );
-  if (truncated)
+
+  if (truncated) {
     warnings.push(
       `${repo} has more than ${MAX_BRANCH_PAGES * 100} branches: only looking at the first ones.`,
     );
-  return (items as { name: string }[]).map((b) => b.name);
+  }
+
+  return (items as Array<{ name: string }>).map((b) => b.name);
 }
 
 /**
@@ -293,9 +309,11 @@ export async function readWork(
   const local = isCheckoutOf(asked, cwd)
     ? localWork(wanted, cwd, localWarnings, opts.fetch)
     : Promise.resolve({});
+
   try {
     const output = await readOutput(asked, wanted, local, warnings);
     await local;
+
     return { output, warnings: [...localWarnings, ...warnings] };
   } finally {
     // WHY: if GitHub failed, the fetch may still be running: never leave it halfway.
@@ -320,8 +338,10 @@ async function readOutput(
 ): Promise<WorkOutput> {
   const repoRes = await ghApi("GET", `repos/${asked}`);
   if (repoRes.missingGh) throw new GitHubError(GH_MISSING, 0);
-  if (repoRes.status === 404)
+  if (repoRes.status === 404) {
     throw new GitHubError(`repo ${asked} not found.`, 404);
+  }
+
   if (!repoRes.ok) {
     warnings.push(OFFLINE_WARNING);
     const here = await local;
@@ -329,8 +349,10 @@ async function readOutput(
       number: n,
       local: here[String(n)] ?? emptyLocal(),
     }));
+
     return { repo: asked, defaultBranch: null, offline: true, issues };
   }
+
   const info = repoRes.data as RestRepo;
   const repo = info.full_name;
   const branches = branchNames(repo, warnings);
@@ -339,5 +361,6 @@ async function readOutput(
   for (const n of wanted) issues.push(await issueEntry(ctx, n));
   // NOTE: with no issues nobody has awaited the branches yet.
   await branches;
+
   return { repo, defaultBranch: info.default_branch, issues };
 }

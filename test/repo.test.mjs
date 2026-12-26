@@ -24,8 +24,8 @@ test("origin: https, ssh and scp forms, with or without .git", () => {
 
 test("origin: Claude cloud's local git proxy", () => {
   assert.equal(
-    originOf("http://local_proxy@127.0.0.1:12345/git/rsat/abastio"),
-    "rsat/abastio",
+    originOf("http://local_proxy@127.0.0.1:12345/git/acme/widgets"),
+    "acme/widgets",
   );
   assert.equal(
     originOf("https://user:pass@proxy.local/git/acme/widgets.git"),

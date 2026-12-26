@@ -173,8 +173,8 @@ When the working directory (or `opts.cwd`) is a checkout of that repo, `readWork
 the local state and, to do so, runs `git fetch --prune` and `git worktree prune` there.
 
 `listPrs(repo, { state, limit })` returns `{prs, truncated}`: the PRs of the repo, newest
-first, `open` ones and up to 100 unless told otherwise. It reads at most 1000 and
-`truncated` says if the list was cut short.
+first, `open` ones and up to 100 unless told otherwise. It reads at most 1000:
+`truncated` is true if there were more or a later page failed, not when `limit` cuts the list.
 
 ```ts
 import { listPrs } from "@ramon-sg/github-rest";

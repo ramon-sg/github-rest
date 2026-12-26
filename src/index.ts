@@ -28,11 +28,13 @@ export {
   createPr,
   findPr,
   getPr,
+  listPrs,
   type NewPr,
   type Pr,
   type PrChange,
   type PrCommit,
   prCommits,
+  type PrFilter,
   type PrState,
   updatePr,
 } from "./pulls.js";

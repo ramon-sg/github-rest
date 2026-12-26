@@ -180,6 +180,28 @@ test("issue list: query by state and labels, no PRs, newest first", () => {
   );
 });
 
+test("issue view and issue list: stateReason says how a closed issue was closed", () => {
+  const s = sandbox();
+  const closed = issue(9, { state: "closed", state_reason: "not_planned" });
+  s.route(`GET ${ISSUES}/9`, closed);
+  s.route(listPath("state=all", 1), [
+    closed,
+    issue(8, { state: "closed" }),
+    issue(7, { state_reason: "reopened" }),
+  ]);
+
+  const view = s.run(s.repo, ["issue", "view", "9"]);
+  const list = s.run(s.repo, ["issue", "list", "--state", "all"]);
+
+  assert.equal(view.status, 0, view.err);
+  assert.equal(view.json().stateReason, "not_planned");
+  assert.equal(list.status, 0, list.err);
+  assert.deepEqual(
+    list.json().map((found) => found.stateReason),
+    ["not_planned", null, null],
+  );
+});
+
 test("issue list --missing-heading: keeps issues whose body lacks it, across pages, up to --limit", () => {
   const s = sandbox();
   const withHeading = { body: "**Rama sugerida:** `fix/1-x`" };

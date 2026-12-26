@@ -14,6 +14,7 @@ export interface RestIssue {
   number: number;
   title: string;
   state: "open" | "closed";
+  state_reason?: string | null;
   body: string | null;
   html_url: string;
   node_id: string;

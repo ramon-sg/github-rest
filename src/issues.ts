@@ -14,6 +14,11 @@ export interface IssueView {
   url: string;
   labels: Array<{ name: string }>;
   assignees: Array<{ login: string }>;
+  /**
+   * How it was closed (`completed`, `not_planned` or `duplicate`); null while open or if
+   * GitHub does not say.
+   */
+  stateReason: string | null;
 }
 
 /**
@@ -70,6 +75,7 @@ export function toIssueView(raw: RestIssue): IssueView {
       name: typeof label === "string" ? label : (label.name ?? ""),
     })),
     assignees: (raw.assignees ?? []).map(({ login }) => ({ login })),
+    stateReason: raw.state === "open" ? null : (raw.state_reason ?? null),
   };
 }
 

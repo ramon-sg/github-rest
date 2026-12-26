@@ -55,6 +55,8 @@ github-rest --version
 - **`issue list`** leaves PRs out and returns up to 100 issues by default, with the fields of
   `issue view`. `--missing-heading` keeps the ones whose body does not contain that text
   (for example `**Rama sugerida`, which also matches `**Rama sugerida:**`). It reads at most 1000 items and warns if there were more.
+- **`issue view` and `issue list`** give `stateReason`, how a closed issue was closed:
+  `completed`, `not_planned` or `duplicate`; `null` while it is open or if GitHub does not say.
 - **`issue comments` and `issue comment`** also work with a PR number: they are the PR's
   conversation, not the comments on its diff.
 - **`label create --force`** updates the color and description if the label exists, so a
@@ -169,6 +171,18 @@ const { output, warnings } = await readWork("acme/widgets", [42]);
 
 When the working directory (or `opts.cwd`) is a checkout of that repo, `readWork` also reads
 the local state and, to do so, runs `git fetch --prune` and `git worktree prune` there.
+
+`listPrs(repo, { state, limit })` returns `{prs, truncated}`: the PRs of the repo, newest
+first, `open` ones and up to 100 unless told otherwise. It reads at most 1000 and
+`truncated` says if the list was cut short.
+
+```ts
+import { listPrs } from "@ramon-sg/github-rest";
+const { prs } = await listPrs("acme/widgets", {
+  state: "all",
+  limit: Infinity,
+});
+```
 
 `prIssues(branch, body)` says which issues a PR names, with the same rules as
 `issue-work --json` (below): the number of its branch and the `#n` of its closing or

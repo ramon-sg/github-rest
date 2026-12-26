@@ -2,7 +2,8 @@
  * @file PRs over REST: read, find by branch, create and edit, with the state as `gh pr view`
  * (`OPEN`, `CLOSED`, `MERGED`).
  */
-import { failure, ghApi, ghGetAll } from "./gh.js";
+import { failure, ghApi, ghGetAll, PAGE_SIZE } from "./gh.js";
+import { MAX_ISSUE_PAGES } from "./issues.js";
 import { sameRepo, splitRepo } from "./repo.js";
 import type { RestPrCommit, RestPull } from "./types.js";
 
@@ -121,6 +122,55 @@ export async function findPrs(
  */
 export async function findPr(repo: string, branch: string): Promise<Pr | null> {
   return (await findPrs(repo, branch)).prs[0] ?? null;
+}
+
+/** Filters of `listPrs`. */
+export interface PrFilter {
+  state?: "open" | "closed" | "all";
+  limit?: number;
+}
+
+/** PRs `listPrs` returns when no limit is given. */
+export const DEFAULT_PR_LIMIT = 100;
+
+/**
+ * The PRs of the repo, forks included, newest first, read page by page until `limit` PRs
+ * or `MAX_ISSUE_PAGES` pages were read.
+ * @param repo - `owner/repo`.
+ * @param filter - State (open by default) and limit.
+ * @returns The PRs and whether the page ceiling or a failed later page cut the list short.
+ * @throws GitHubError if the first page fails.
+ * @example await listPrs("acme/widgets", { state: "all", limit: Infinity })
+ */
+export async function listPrs(
+  repo: string,
+  filter: PrFilter = {},
+): Promise<{ prs: Pr[]; truncated: boolean }> {
+  const limit = filter.limit ?? DEFAULT_PR_LIMIT;
+  const state = filter.state ?? "open";
+  const prs: Pr[] = [];
+  for (let page = 1; page <= MAX_ISSUE_PAGES; page += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- whether there is a next page depends on this one
+    const res = await ghApi(
+      "GET",
+      `repos/${repo}/pulls?state=${state}&per_page=${PAGE_SIZE}&page=${page}`,
+    );
+
+    if (!res.ok || !Array.isArray(res.data)) {
+      if (page === 1) throw failure(res, `could not list the PRs of ${repo}`);
+
+      return { prs, truncated: true };
+    }
+
+    for (const raw of res.data as RestPull[]) {
+      prs.push(toPr(raw));
+      if (prs.length >= limit) return { prs, truncated: false };
+    }
+
+    if (res.data.length < PAGE_SIZE) return { prs, truncated: false };
+  }
+
+  return { prs, truncated: true };
 }
 
 /** What is needed to open a PR. */

@@ -1,0 +1,131 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@ramon-sg/eslint-plugin/oxlint/base.json"],
+  "options": { "typeAware": true, "typeCheck": true },
+  "settings": { "jsdoc": { "mode": "typescript" } },
+  "ignorePatterns": ["dist/**", "bundle/**", "skills/**", "test/**"],
+  "rules": {
+    "ramon-sg/comment-language": ["error", { "language": "en" }],
+    "ramon-sg/no-body-comments": "error",
+    "typescript/consistent-type-definitions": ["error", "interface"]
+  },
+  // Pending: this list only shrinks.
+  "overrides": [
+    {
+      "files": ["src/args.ts"],
+      "rules": {
+        "jsdoc-js/informative-docs": "off"
+      }
+    },
+    {
+      "files": ["src/cli.ts"],
+      "rules": {
+        "jsdoc/require-returns": "off"
+      }
+    },
+    {
+      "files": ["src/gh.ts"],
+      "rules": {
+        "eslint/no-await-in-loop": "off",
+        "eslint/no-magic-numbers": "off",
+        "jsdoc-js/require-description": "off",
+        "typescript/prefer-nullish-coalescing": "off"
+      }
+    },
+    {
+      "files": ["src/issue-commands.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": "off",
+        "jsdoc-js/informative-docs": "off",
+        "jsdoc/require-returns": "off"
+      }
+    },
+    {
+      "files": ["src/issues.ts"],
+      "rules": {
+        "eslint/complexity": "off",
+        "eslint/no-await-in-loop": "off",
+        "eslint/no-magic-numbers": "off",
+        "jsdoc-js/informative-docs": "off",
+        "sonarjs/cognitive-complexity": "off"
+      }
+    },
+    {
+      "files": ["src/labels.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": "off"
+      }
+    },
+    {
+      "files": ["src/match.ts"],
+      "rules": {
+        "unicorn/no-array-sort": "off"
+      }
+    },
+    {
+      "files": ["src/pr-commands.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": "off",
+        "jsdoc/require-returns": "off",
+        "sonarjs/no-collapsible-if": "off"
+      }
+    },
+    {
+      "files": ["src/project-commands.ts"],
+      "rules": {
+        "jsdoc-js/informative-docs": "off",
+        "jsdoc/require-returns": "off"
+      }
+    },
+    {
+      "files": ["src/projects.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": "off",
+        "eslint/no-nested-ternary": "off",
+        "jsdoc-js/check-param-names": "off",
+        "jsdoc-js/informative-docs": "off"
+      }
+    },
+    {
+      "files": ["src/pulls.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": "off",
+        "eslint/no-nested-ternary": "off",
+        "jsdoc-js/informative-docs": "off"
+      }
+    },
+    {
+      "files": ["src/repo.ts"],
+      "rules": {
+        "jsdoc-js/informative-docs": "off",
+        "jsdoc-js/require-description": "off"
+      }
+    },
+    {
+      "files": ["src/reviews.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": "off",
+        "jsdoc-js/informative-docs": "off"
+      }
+    },
+    {
+      "files": ["src/start.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": "off",
+        "jsdoc-js/check-param-names": "off",
+        "jsdoc-js/informative-docs": "off"
+      }
+    },
+    {
+      "files": ["src/work.ts"],
+      "rules": {
+        "eslint/no-await-in-loop": "off",
+        "eslint/no-magic-numbers": "off",
+        "jsdoc-js/check-param-names": "off",
+        "jsdoc-js/informative-docs": "off",
+        "promise/prefer-await-to-then": "off",
+        "unicorn/no-array-sort": "off"
+      }
+    }
+  ]
+}

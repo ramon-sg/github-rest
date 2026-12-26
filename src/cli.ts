@@ -148,28 +148,19 @@ export async function main(argv: string[]): Promise<number> {
   return 0;
 }
 
-main(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    if (error instanceof ProjectsBlockedError) {
-      process.stderr.write(`github-rest: ${error.message}\n`);
-      process.exitCode = 3;
-
-      return;
-    }
-
-    if (error instanceof UsageError) {
-      process.stderr.write(`github-rest: ${error.message}\n${USAGE}\n`);
-      process.exitCode = 2;
-
-      return;
-    }
-
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  if (error instanceof ProjectsBlockedError) {
+    process.stderr.write(`github-rest: ${error.message}\n`);
+    process.exitCode = 3;
+  } else if (error instanceof UsageError) {
+    process.stderr.write(`github-rest: ${error.message}\n${USAGE}\n`);
+    process.exitCode = 2;
+  } else {
     process.stderr.write(
       `github-rest: ${error instanceof Error ? error.message : String(error)}\n`,
     );
     process.exitCode = 1;
-  },
-);
+  }
+}

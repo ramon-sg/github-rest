@@ -367,9 +367,7 @@ async function findItem(
  * @returns True if it already is.
  */
 const alreadyThere = (data: unknown): boolean =>
-  /already exists/i.test(
-    String((data as { message?: unknown } | null)?.message ?? ""),
-  );
+  /already exists/i.test((data as { message?: string } | null)?.message ?? "");
 
 /**
  * Adds an issue to a project. If it is already there, it gives its item; GitHub answers 422

@@ -207,6 +207,11 @@ prIssues("feat/19-split-hours", "Closes #19\nCloses #6"); // [6, 19]
 
 ```bash
 npm install && npm test
+npm run lint          # Oxlint, with type-aware rules
+npm run format        # Prettier; format:check only reports
 ```
+
+The lint needs Node `^22.22.2 || >=24.15.0`. The pending rules per file are at the end of
+`.oxlintrc.json`: that list only shrinks.
 
 A new version is published with a `v*` tag (GitHub Actions, npm Trusted Publisher).
